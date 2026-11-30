@@ -3,6 +3,17 @@ post-checkout:
     configure-git:
       run: git config blame.ignoreRevsFile .git-blame-ignore-revs
 
+post-commit:
+  commands:
+    unstage-stale-bundles:
+      # A `git commit -- <paths>` builds its commit in a temporary index, so the pre-commit's
+      # `git add` of a rebuilt bundle never reaches the real one, which keeps the old bundle
+      # staged. A bundle whose working copy matches HEAD can only have a stale staged copy.
+      run: |
+        for f in plugins/coherent-gameface/mcp/dist/server.mjs plugins/cs2-modding/mcp/dist/server.mjs plugins/cs2-modding/mcp/dist/monitor.mjs; do
+          git diff --quiet HEAD -- "$f" && git restore --staged "$f"
+        done; true
+
 pre-commit:
   parallel: true
   jobs:
