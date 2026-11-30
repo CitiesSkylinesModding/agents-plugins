@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.5.2](https://github.com/CitiesSkylinesModding/agents-plugins/compare/cs2-modding-v1.5.1...cs2-modding-v1.5.2) (2026-11-30)
+
+
+### Bug Fixes
+
+* **cs2-modding:** keep a forced stop from leaving the user's settings files cut short ([b7d7812](https://github.com/CitiesSkylinesModding/agents-plugins/commit/b7d7812596771d0b7e127ae88c271d97bae9cb27)), closes [#152](https://github.com/CitiesSkylinesModding/agents-plugins/issues/152)
+* **cs2-modding:** let restart return mid-boot for a debugger, and give slow boots 20 minutes ([992b863](https://github.com/CitiesSkylinesModding/agents-plugins/commit/992b863a25fba0d61ac6df97a433ed741c5cbc00)), closes [#153](https://github.com/CitiesSkylinesModding/agents-plugins/issues/153) [#180](https://github.com/CitiesSkylinesModding/agents-plugins/issues/180)
+* **cs2-modding:** make restart tell where a mod's UI loaded from, and stop calling a skipped mod loaded ([a866acb](https://github.com/CitiesSkylinesModding/agents-plugins/commit/a866acb771f842dc08b6d306207c7ee75413c772)), closes [#149](https://github.com/CitiesSkylinesModding/agents-plugins/issues/149) [#150](https://github.com/CitiesSkylinesModding/agents-plugins/issues/150)
+* **cs2-modding:** stop waking agents for hang snapshots and a closed game, and name a crash's fault ([39dd21c](https://github.com/CitiesSkylinesModding/agents-plugins/commit/39dd21c9898043547efac2015cb6ac39ecbc8153))
+
 ## [1.5.1](https://github.com/CitiesSkylinesModding/agents-plugins/compare/cs2-modding-v1.5.0...cs2-modding-v1.5.1) (2026-11-14)
 
 
