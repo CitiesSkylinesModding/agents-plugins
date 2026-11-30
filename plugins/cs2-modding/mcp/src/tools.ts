@@ -23,6 +23,7 @@ import {
   stopGame,
   type ToolContext,
   waitForLoad,
+  waitForFirstLog,
   waitForMainMenu,
   withGameLeftRunning
 } from './cycle';
@@ -57,6 +58,7 @@ export interface RestartRequest {
   readonly newCity?: { readonly map?: string | undefined } | undefined;
   readonly gameOptions?: readonly string[] | undefined;
   readonly mod?: string | undefined;
+  readonly returnAtLaunch?: boolean | undefined;
 }
 
 export interface TestRequest {
@@ -93,7 +95,7 @@ export function stop(context: ToolContext): Promise<CallToolResult> {
 
 /**
  * Stops the game, keeps the ended run's evidence, and launches it.
- * Returns at the main menu, or once the save or the new city loaded.
+ * Returns at the main menu, once the save or the new city loaded, or once the game logs.
  */
 export function restart(context: ToolContext, request: RestartRequest): Promise<CallToolResult> {
   const run = {
@@ -108,6 +110,10 @@ export function restart(context: ToolContext, request: RestartRequest): Promise<
   return runTool(context, run, async guarded => {
     if (request.save != null && request.newCity) {
       throw new Error(`Pass a save or a new city, not both.`);
+    }
+
+    if (request.returnAtLaunch && (request.save != null || request.newCity)) {
+      throw new Error(`returnAtLaunch returns before any load: pass it without a save or a city.`);
     }
 
     requireWholeOptions(request.gameOptions ?? []);
@@ -298,6 +304,22 @@ async function restartGame(
     ...(request.gameOptions ?? [])
   ]);
 
+  const stopReport = stopOutcome.kind == 'notRunning' ? [] : [describeStop(stopOutcome)];
+
+  if (request.returnAtLaunch) {
+    progress(`Waiting for the game's first log`);
+
+    await withGameLeftRunning(host, () => waitForFirstLog(guarded, launchTime));
+
+    return [
+      `The game runs and boots, ${secondsSince(host, launchTime)} s after the launch: read ` +
+        `status for the main menu.`,
+      ...stopReport,
+      `Options written to runOnce.txt: ${options}`,
+      ...(request.mod ? [`No load report for ${request.mod}: its boot has not logged it yet.`] : [])
+    ].join('\n');
+  }
+
   progress(startGuid ? `Waiting for the load` : `Waiting for the main menu`);
 
   await withGameLeftRunning(host, () =>
@@ -315,7 +337,7 @@ async function restartGame(
 
   return [
     `${reached}, ${seconds} s after the launch.`,
-    ...(stopOutcome.kind == 'notRunning' ? [] : [describeStop(stopOutcome)]),
+    ...stopReport,
     // The game ignores an option it does not know, a mistyped one included.
     `Options written to runOnce.txt: ${options}`,
     ...(request.mod ? await describeModLoad(userDataPath, request.mod, launchTime) : [])

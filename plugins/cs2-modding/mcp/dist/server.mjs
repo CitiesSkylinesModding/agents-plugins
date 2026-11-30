@@ -31145,7 +31145,7 @@ var KILL_SECONDS = 30;
 var LAUNCH_ATTEMPTS = 3;
 var LAUNCH_SECONDS = 60;
 var POLL_MILLISECONDS = 1000;
-var BOOT_SECONDS = 600;
+var BOOT_SECONDS = 1200;
 var LOAD_SECONDS = 300;
 var LOADING_SCREEN_SECONDS = 20;
 var SCENARIO_RUN_SECONDS = 1800;
@@ -31227,6 +31227,16 @@ async function waitForMainMenu(context, launchTime) {
   });
   if (!isReached) {
     throw new Error(`No main menu after ${BOOT_SECONDS} s, see ${sceneFlowPath(context.userDataPath)}.`);
+  }
+}
+async function waitForFirstLog(context, launchTime) {
+  const isWritten = await waitForSceneFlow(context, {
+    since: launchTime,
+    seconds: BOOT_SECONDS,
+    isDone: (entries) => entries.length > 0
+  });
+  if (!isWritten) {
+    throw new Error(`Nothing logged after ${BOOT_SECONDS} s, see ${sceneFlowPath(context.userDataPath)}.`);
   }
 }
 async function waitForLoad(context, {
@@ -32372,6 +32382,9 @@ function restart(context, request) {
     if (request.save != null && request.newCity) {
       throw new Error(`Pass a save or a new city, not both.`);
     }
+    if (request.returnAtLaunch && (request.save != null || request.newCity)) {
+      throw new Error(`returnAtLaunch returns before any load: pass it without a save or a city.`);
+    }
     requireWholeOptions(request.gameOptions ?? []);
     const startGuid = await readStartGuid(guarded.userDataPath, request);
     return restartGame(guarded, request, startGuid);
@@ -32483,6 +32496,18 @@ async function restartGame(guarded, request, startGuid) {
     ...startGuid ? [`--startGame=${startGuid}`] : [],
     ...request.gameOptions ?? []
   ]);
+  const stopReport = stopOutcome.kind == "notRunning" ? [] : [describeStop(stopOutcome)];
+  if (request.returnAtLaunch) {
+    progress(`Waiting for the game's first log`);
+    await withGameLeftRunning(host, () => waitForFirstLog(guarded, launchTime));
+    return [
+      `The game runs and boots, ${secondsSince(host, launchTime)} s after the launch: read ` + `status for the main menu.`,
+      ...stopReport,
+      `Options written to runOnce.txt: ${options}`,
+      ...request.mod ? [`No load report for ${request.mod}: its boot has not logged it yet.`] : []
+    ].join(`
+`);
+  }
   progress(startGuid ? `Waiting for the load` : `Waiting for the main menu`);
   await withGameLeftRunning(host, () => startGuid ? waitForLoad(guarded, {
     since: launchTime,
@@ -32493,7 +32518,7 @@ async function restartGame(guarded, request, startGuid) {
   const reached = startGuid ? `The game loaded it` : `The game is at the main menu`;
   return [
     `${reached}, ${seconds} s after the launch.`,
-    ...stopOutcome.kind == "notRunning" ? [] : [describeStop(stopOutcome)],
+    ...stopReport,
     `Options written to runOnce.txt: ${options}`,
     ...request.mod ? await describeModLoad(userDataPath, request.mod, launchTime) : []
   ].join(`
@@ -32691,6 +32716,11 @@ async function main() {
       mod: exports_external.string().min(1).optional().describe(import_common_tags.oneLine`
             Assembly name of a mod: the result reports its load from the logs, and later hints count
             the errors naming it
+          `),
+      returnAtLaunch: exports_external.boolean().optional().describe(import_common_tags.oneLine`
+            Return once the game runs and logs its first line, seconds before it creates its
+            systems, so a debugger can break in them; read status for the main menu after.
+            Takes no save or newCity, and reports no mod load
           `)
     }
   }, (request, extra) => restart(contextOf(extra), request));

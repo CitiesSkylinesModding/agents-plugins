@@ -3,7 +3,7 @@ import { access, chmod, mkdir, readFile, rm, utimes, writeFile } from 'node:fs/p
 import path from 'node:path';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { readCursor } from '../src/cursor';
-import { TEST_CEILING_SECONDS, type ToolContext } from '../src/cycle';
+import { BOOT_SECONDS, TEST_CEILING_SECONDS, type ToolContext } from '../src/cycle';
 import { ignoreError, status, testMod } from '../src/tools';
 import { createFakeGame, type FakeGame, resultText } from './fake-game';
 
@@ -134,7 +134,7 @@ describe('test', () => {
 
     expect(result.isError).toBe(true);
     expect(resultText(result)).toContain(`no scenario ran: a Release build,`);
-    expect(game.seconds()).toBeGreaterThanOrEqual(600);
+    expect(game.seconds()).toBeGreaterThanOrEqual(BOOT_SECONDS);
   });
 
   test(`reports a run that stalled once the scenarios started`, async () => {

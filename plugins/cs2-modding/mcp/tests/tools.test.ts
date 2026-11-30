@@ -14,6 +14,7 @@ import {
 import path from 'node:path';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import {
+  BOOT_SECONDS,
   LOAD_SECONDS,
   LOADING_SCREEN_SECONDS,
   RESTART_CEILING_SECONDS,
@@ -93,11 +94,13 @@ async function runningGame(seconds = 14): Promise<void> {
 }
 
 /**
- * A launch that starts the game in 5 s and reaches the main menu `seconds` later.
+ * A launch that starts the game in 5 s, logs its first line 10 s later, and reaches the main
+ * menu `seconds` after the start.
  */
 function bootsToMenu(seconds = 90): void {
   game.onLaunch = () => {
     game.after(5, () => game.start());
+    game.after(15, () => game.log('SceneFlow', 'GameManager created!'));
     game.after(5 + seconds, () => game.log('SceneFlow', 'MainMenu reached'));
   };
 }
@@ -394,6 +397,48 @@ describe('restart', () => {
     expect(game.closeRequests).toEqual([]);
   });
 
+  describe('returning at launch', () => {
+    test(`returns once the game runs, before its boot`, async () => {
+      bootsToMenu();
+
+      const result = await restart(context, { returnAtLaunch: true });
+
+      expect(result.isError).toBeUndefined();
+      expect(resultText(result)).toContain(`status`);
+      expect(game.launches).toHaveLength(1);
+      expect(game.seconds()).toBeLessThan(95);
+    });
+
+    test(`waits for the game's first log line, past the last run's`, async () => {
+      await game.log('SceneFlow', 'MainMenu reached');
+      await game.sleep(1000);
+      bootsToMenu();
+
+      await restart(context, { returnAtLaunch: true });
+
+      expect(game.seconds()).toBeGreaterThanOrEqual(16);
+    });
+
+    test(`refuses a save or a new city without touching a running game`, async () => {
+      await runningGame();
+
+      const withSave = await restart(context, { save: 'My City', returnAtLaunch: true });
+      const withCity = await restart(context, { newCity: {}, returnAtLaunch: true });
+
+      expect(resultText(withSave)).toContain(`returnAtLaunch`);
+      expect(withCity.isError).toBe(true);
+      expect(game.closeRequests).toEqual([]);
+    });
+
+    test(`says a mod's load is not reported yet`, async () => {
+      bootsToMenu();
+
+      const text = resultText(await restart(context, { mod: 'MyMod', returnAtLaunch: true }));
+
+      expect(text).toContain(`No load report for MyMod`);
+    });
+  });
+
   describe('a launch that never starts the game', () => {
     test(`retries, then fails naming Steam`, async () => {
       const result = await restart(context, {});
@@ -466,8 +511,8 @@ describe('restart', () => {
     expect(resultText(result)).toContain('4242');
     expect(game.pids.game).toEqual([4242]);
     expect(game.forces).toEqual([]);
-    expect(game.seconds()).toBeGreaterThanOrEqual(600);
-    expect(game.seconds()).toBeLessThan(620);
+    expect(game.seconds()).toBeGreaterThanOrEqual(BOOT_SECONDS);
+    expect(game.seconds()).toBeLessThan(BOOT_SECONDS + 20);
   });
 
   test(`fails a load that fell back to the main menu, and leaves the game running`, async () => {

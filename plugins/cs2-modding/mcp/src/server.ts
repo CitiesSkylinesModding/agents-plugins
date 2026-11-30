@@ -145,6 +145,11 @@ async function main(): Promise<void> {
         mod: z.string().min(1).optional().describe(oneLine`
             Assembly name of a mod: the result reports its load from the logs, and later hints count
             the errors naming it
+          `),
+        returnAtLaunch: z.boolean().optional().describe(oneLine`
+            Return once the game runs and logs its first line, seconds before it creates its
+            systems, so a debugger can break in them; read status for the main menu after.
+            Takes no save or newCity, and reports no mod load
           `)
       }
     },

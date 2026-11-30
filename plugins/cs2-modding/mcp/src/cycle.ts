@@ -37,9 +37,11 @@ const LAUNCH_SECONDS = 60;
 export const POLL_MILLISECONDS = 1000;
 
 /**
- * Seconds a boot may take, above the slowest seen: the prefabs' load varies by the day.
+ * Seconds a boot may take, above the slowest seen: the prefabs' load varies by the day, and a
+ * playset's mods can hold it for minutes.
+ * The wait ends on age, as a boot that still moves can leave every log silent for minutes.
  */
-export const BOOT_SECONDS = 600;
+export const BOOT_SECONDS = 1200;
 
 /**
  * Seconds a city or a map may take to load.
@@ -285,6 +287,24 @@ export async function waitForMainMenu(context: ToolContext, launchTime: Date): P
   if (!isReached) {
     throw new Error(
       `No main menu after ${BOOT_SECONDS} s, see ${sceneFlowPath(context.userDataPath)}.`
+    );
+  }
+}
+
+/**
+ * Waits for the first `SceneFlow.log` entry of the game launched at `launchTime`: until the game
+ * rewrites the file, it holds the last run's, which `status` reads as this run's state.
+ */
+export async function waitForFirstLog(context: ToolContext, launchTime: Date): Promise<void> {
+  const isWritten = await waitForSceneFlow(context, {
+    since: launchTime,
+    seconds: BOOT_SECONDS,
+    isDone: entries => entries.length > 0
+  });
+
+  if (!isWritten) {
+    throw new Error(
+      `Nothing logged after ${BOOT_SECONDS} s, see ${sceneFlowPath(context.userDataPath)}.`
     );
   }
 }
