@@ -56,10 +56,11 @@ process handling in each session.
 | `logs` | Returns each kind of error or message once, with its count and the file and line it first appeared on. It can also read the run before the last restart or test. |
 | `ignore_error` | Hides errors matching a regular expression from the error notices until the server restarts. |
 
-Each tool result ends with a one-line notice when the game logged new errors, went away, or wrote a
-crash report. On Claude Code, a monitor brings your agent the same notice while it's using other
-tools, and spaces its notices out during an error storm. It starts once your agent has used the
-cs2-modding skill in a session.
+Each tool result ends with a one-line notice when the game logged new errors or wrote a crash
+report. A hang snapshot, the dump the game writes when its main thread stalls, gets no notice. On
+Claude Code, a monitor brings your agent the same notice while it's using other tools, and spaces
+its notices out during an error storm. It starts once your agent has used the cs2-modding skill in
+a session.
 
 > [!WARNING]
 > **Your agent can stop or kill a running game without asking you.** `restart`, `stop` and `test`

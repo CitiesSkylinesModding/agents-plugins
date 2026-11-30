@@ -30357,11 +30357,6 @@ import { access, readFile as readFile4, rm as rm2, stat as stat2, writeFile as w
 import path6 from "node:path";
 import { text } from "node:stream/consumers";
 
-// src/cursor.ts
-import { mkdir, readFile as readFile2, rename, writeFile } from "node:fs/promises";
-import path3 from "node:path";
-import process5 from "node:process";
-
 // src/game-host.ts
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
@@ -30543,89 +30538,6 @@ function run(file2, args, options = {}) {
       setTimeout(finish, DRAIN_MILLISECONDS, code);
     });
   });
-}
-
-// src/queue.ts
-function createQueue() {
-  let last = Promise.resolve();
-  function enqueue(signal, step) {
-    const previous = last;
-    const result = runAfter(previous, signal, step);
-    last = letGo(previous, result, signal);
-    return result;
-  }
-  return { run: enqueue };
-}
-async function runAfter(previous, signal, step) {
-  await previous;
-  signal.throwIfAborted();
-  return step();
-}
-async function letGo(previous, result, signal) {
-  await previous;
-  await Promise.race([whenSettled(result), whenAborted(signal)]);
-}
-async function whenSettled(step) {
-  try {
-    await step;
-  } catch {}
-}
-function whenAborted(signal) {
-  return new Promise((resolve) => {
-    if (signal.aborted) {
-      resolve();
-      return;
-    }
-    signal.addEventListener("abort", () => {
-      resolve();
-    }, { once: true });
-  });
-}
-
-// src/cursor.ts
-var updates = createQueue();
-var writes = 0;
-function toolFolderPath(userDataPath) {
-  return path3.join(userDataPath, ".cs2-dev");
-}
-async function readCursor(userDataPath) {
-  try {
-    const cursor = JSON.parse(await readFile2(cursorPath(userDataPath), "utf8"));
-    return { ...cursor, offsets: cursor?.offsets ?? {} };
-  } catch (error51) {
-    if (isMissing(error51) || error51 instanceof SyntaxError) {
-      return { offsets: {} };
-    }
-    throw error51;
-  }
-}
-function updateCursor({ userDataPath, signal }, change, shrunk = []) {
-  return updates.run(signal, async () => {
-    const current = await readCursor(userDataPath);
-    const next = change(current);
-    const isSameRun = next.runStart == current.runStart;
-    await writeJson(cursorPath(userDataPath), {
-      ...next,
-      offsets: isSameRun ? keepLarger(current.offsets, next.offsets, shrunk) : next.offsets
-    });
-  });
-}
-function keepLarger(current, next, shrunk) {
-  const larger = Object.entries(next).map(([file2, offset]) => [
-    file2,
-    shrunk.includes(file2) ? offset : Math.max(offset, current[file2] ?? 0)
-  ]);
-  return { ...current, ...Object.fromEntries(larger) };
-}
-async function writeJson(filePath, value) {
-  writes++;
-  const temporaryPath = `${filePath}.${process5.pid}.${writes}.tmp`;
-  await mkdir(path3.dirname(filePath), { recursive: true });
-  await writeFile(temporaryPath, JSON.stringify(value, undefined, 2));
-  await rename(temporaryPath, filePath);
-}
-function cursorPath(userDataPath) {
-  return path3.join(toolFolderPath(userDataPath), "cursor.json");
 }
 
 // src/game-log.ts
@@ -30833,6 +30745,96 @@ import path5 from "node:path";
 import { readFile as readFile3, rm } from "node:fs/promises";
 import path4 from "node:path";
 import { createContext, Script } from "node:vm";
+
+// src/cursor.ts
+import { mkdir, readFile as readFile2, rename, writeFile } from "node:fs/promises";
+import path3 from "node:path";
+import process5 from "node:process";
+
+// src/queue.ts
+function createQueue() {
+  let last = Promise.resolve();
+  function enqueue(signal, step) {
+    const previous = last;
+    const result = runAfter(previous, signal, step);
+    last = letGo(previous, result, signal);
+    return result;
+  }
+  return { run: enqueue };
+}
+async function runAfter(previous, signal, step) {
+  await previous;
+  signal.throwIfAborted();
+  return step();
+}
+async function letGo(previous, result, signal) {
+  await previous;
+  await Promise.race([whenSettled(result), whenAborted(signal)]);
+}
+async function whenSettled(step) {
+  try {
+    await step;
+  } catch {}
+}
+function whenAborted(signal) {
+  return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+    signal.addEventListener("abort", () => {
+      resolve();
+    }, { once: true });
+  });
+}
+
+// src/cursor.ts
+var updates = createQueue();
+var writes = 0;
+function toolFolderPath(userDataPath) {
+  return path3.join(userDataPath, ".cs2-dev");
+}
+async function readCursor(userDataPath) {
+  try {
+    const cursor = JSON.parse(await readFile2(cursorPath(userDataPath), "utf8"));
+    return { ...cursor, offsets: cursor?.offsets ?? {} };
+  } catch (error51) {
+    if (isMissing(error51) || error51 instanceof SyntaxError) {
+      return { offsets: {} };
+    }
+    throw error51;
+  }
+}
+function updateCursor({ userDataPath, signal }, change, shrunk = []) {
+  return updates.run(signal, async () => {
+    const current = await readCursor(userDataPath);
+    const next = change(current);
+    const isSameRun = next.runStart == current.runStart;
+    await writeJson(cursorPath(userDataPath), {
+      ...next,
+      offsets: isSameRun ? keepLarger(current.offsets, next.offsets, shrunk) : next.offsets
+    });
+  });
+}
+function keepLarger(current, next, shrunk) {
+  const larger = Object.entries(next).map(([file2, offset]) => [
+    file2,
+    shrunk.includes(file2) ? offset : Math.max(offset, current[file2] ?? 0)
+  ]);
+  return { ...current, ...Object.fromEntries(larger) };
+}
+async function writeJson(filePath, value) {
+  writes++;
+  const temporaryPath = `${filePath}.${process5.pid}.${writes}.tmp`;
+  await mkdir(path3.dirname(filePath), { recursive: true });
+  await writeFile(temporaryPath, JSON.stringify(value, undefined, 2));
+  await rename(temporaryPath, filePath);
+}
+function cursorPath(userDataPath) {
+  return path3.join(toolFolderPath(userDataPath), "cursor.json");
+}
+
+// src/ignores.ts
 var IGNORE_INPUT_CHARACTERS = 4096;
 var MATCH_MILLISECONDS = 50;
 var updates2 = createQueue();
@@ -31171,7 +31173,6 @@ async function stopGame(context) {
   if (game.length == 0 && reapers.length == 0) {
     return { kind: "notRunning" };
   }
-  await recordStop(context);
   const closeFailure = game.length > 0 ? await host.askToEnd() : undefined;
   const remaining = STOP_BOUND_SECONDS - secondsSince(host, start);
   if (await waitUntil(host, () => isStopped(host), remaining)) {
@@ -31187,14 +31188,6 @@ async function stopGame(context) {
     seconds: secondsSince(host, start),
     ...closeFailure == null ? {} : { closeFailure }
   };
-}
-async function recordStop(context) {
-  try {
-    await updateCursor(context, (cursor) => ({
-      ...cursor,
-      lastStop: context.host.now().toISOString()
-    }));
-  } catch {}
 }
 function requireWholeOptions(gameOptions) {
   const spaced = gameOptions.find((option) => /\s/u.test(option));
@@ -31512,14 +31505,168 @@ async function readDebuggerPort(userDataPath) {
 import { readdir as readdir3, stat as stat5 } from "node:fs/promises";
 import path9 from "node:path";
 
-// src/hint.ts
-import { readdir as readdir2, stat as stat4 } from "node:fs/promises";
+// src/crash-reports.ts
+import { open, readdir as readdir2, stat as stat4 } from "node:fs/promises";
 import path8 from "node:path";
-var hints = createQueue();
-var OTHER_FILES_NAMED = 2;
+var EXCEPTION_NAMES = new Map([
+  ["c0000005", `access violation`],
+  ["c00000fd", `stack overflow`],
+  ["40000015", `abort`],
+  ["c0000374", `heap corruption`],
+  ["c0000409", `fail-fast`],
+  ["c000001d", `illegal instruction`],
+  ["e06d7363", `C++ exception`]
+]);
+var SIMULATED_EXCEPTION_CODE = 85436397;
+var MINIDUMP_SIGNATURE = 1347241037;
+var MODULE_LIST_STREAM_TYPE = 4;
+var EXCEPTION_STREAM_TYPE = 6;
+var HEADER_SIZE = 16;
+var STREAM_COUNT_AT = 8;
+var DIRECTORY_AT = 12;
+var ENTRY_SIZE = 12;
+var ENTRY_OFFSET_AT = 8;
+var EXCEPTION_CODE_AT = 8;
+var EXCEPTION_ADDRESS_AT = 24;
+var EXCEPTION_RECORD_SIZE = 32;
+var MODULE_SIZE = 108;
+var MODULE_SIZE_AT = 8;
+var MODULE_NAME_AT = 20;
+var WORD_SIZE = 4;
+var HEX_RADIX = 16;
+var CODE_HEX_DIGITS = 8;
 function crashReportsPath(userDataPath) {
   return path8.join(userDataPath, ".cache", "backtrace", "crashpad", "reports");
 }
+function unityCrashesPath(userDataPath) {
+  const companyPath = path8.dirname(userDataPath);
+  const appDataPath = path8.dirname(path8.dirname(companyPath));
+  return path8.join(appDataPath, "Local", "Temp", path8.basename(companyPath), path8.basename(userDataPath), "Crashes");
+}
+async function readNewReports({
+  userDataPath,
+  runStart,
+  cursor,
+  isRunning
+}) {
+  const after = Math.max(runStart.getTime(), cursor.lastReport ? Date.parse(cursor.lastReport) : 0);
+  const [dumps, folders] = await Promise.all([
+    listEntries(crashReportsPath(userDataPath)),
+    listEntries(unityCrashesPath(userDataPath))
+  ]);
+  const reports = await Promise.all([
+    ...dumps.map((dumpPath) => readCrashpadReport(dumpPath, after)),
+    ...folders.map((folderPath) => readUnityCrash(folderPath, after, isRunning))
+  ]);
+  const read = reports.filter((report) => report != null);
+  const crashes = read.filter((report) => report.kind == "unity" || report.dump.code != SIMULATED_EXCEPTION_CODE);
+  const newCrash = newest(crashes);
+  return {
+    crashLine: newCrash && describeCrash(newCrash),
+    lastRead: newest(read)?.time
+  };
+}
+async function listEntries(folderPath) {
+  const names = await readdir2(folderPath).catch(() => []);
+  return names.map((name) => path8.join(folderPath, name));
+}
+async function readNewTime(entryPath, after) {
+  const time3 = await stat4(entryPath).then(({ mtime }) => mtime.getTime(), () => 0);
+  return time3 > after ? new Date(time3) : undefined;
+}
+async function readCrashpadReport(dumpPath, after) {
+  const time3 = await readNewTime(dumpPath, after);
+  if (!time3) {
+    return;
+  }
+  const dump = await readDump(dumpPath).catch(() => {
+    return;
+  });
+  return dump && { kind: "crashpad", time: time3, path: dumpPath, dump };
+}
+async function readUnityCrash(folderPath, after, isRunning) {
+  const time3 = await readNewTime(folderPath, after);
+  if (!time3) {
+    return;
+  }
+  const hasLog = await stat4(path8.join(folderPath, "Player.log")).then(() => true, () => false);
+  return hasLog || !isRunning ? { kind: "unity", time: time3, path: folderPath, hasLog } : undefined;
+}
+async function readDump(filePath) {
+  const file2 = await open(filePath, "r");
+  try {
+    const streams = await readDirectory(file2);
+    const recordAt = streams.get(EXCEPTION_STREAM_TYPE);
+    const listAt = streams.get(MODULE_LIST_STREAM_TYPE);
+    if (recordAt == undefined) {
+      throw new Error(`The dump holds no exception.`);
+    }
+    const record3 = await readAt(file2, recordAt, EXCEPTION_RECORD_SIZE);
+    const address = record3.readBigUInt64LE(EXCEPTION_ADDRESS_AT);
+    return {
+      code: record3.readUInt32LE(EXCEPTION_CODE_AT),
+      module: listAt == undefined ? undefined : await findModule(file2, listAt, address)
+    };
+  } finally {
+    await file2.close();
+  }
+}
+async function readDirectory(file2) {
+  const header = await readAt(file2, 0, HEADER_SIZE);
+  if (header.readUInt32LE(0) != MINIDUMP_SIGNATURE) {
+    throw new Error(`The file is no minidump.`);
+  }
+  const count = header.readUInt32LE(STREAM_COUNT_AT);
+  const directory = await readAt(file2, header.readUInt32LE(DIRECTORY_AT), count * ENTRY_SIZE);
+  return new Map(Array.from({ length: count }, (_, i) => [
+    directory.readUInt32LE(i * ENTRY_SIZE),
+    directory.readUInt32LE(i * ENTRY_SIZE + ENTRY_OFFSET_AT)
+  ]));
+}
+async function findModule(file2, listAt, address) {
+  const countWord = await readAt(file2, listAt, WORD_SIZE);
+  const count = countWord.readUInt32LE(0);
+  const list = await readAt(file2, listAt + WORD_SIZE, count * MODULE_SIZE);
+  for (let i = 0;i < count; i++) {
+    const entry = i * MODULE_SIZE;
+    const base = list.readBigUInt64LE(entry);
+    const size = BigInt(list.readUInt32LE(entry + MODULE_SIZE_AT));
+    if (address >= base && address < base + size) {
+      const name = await readString(file2, list.readUInt32LE(entry + MODULE_NAME_AT));
+      return path8.win32.basename(name);
+    }
+  }
+  return;
+}
+async function readString(file2, at) {
+  const lengthWord = await readAt(file2, at, WORD_SIZE);
+  const text2 = await readAt(file2, at + WORD_SIZE, lengthWord.readUInt32LE(0));
+  return text2.toString("utf16le");
+}
+async function readAt(file2, position, length) {
+  const { bytesRead, buffer } = await file2.read(Buffer.alloc(length), 0, length, position);
+  if (bytesRead < length) {
+    throw new RangeError(`The file ends before byte ${position + length}.`);
+  }
+  return buffer;
+}
+function describeCrash(report) {
+  if (report.kind == "unity") {
+    return report.hasLog ? `A new crash report appeared: ${report.path}; its Player.log ends on the crash.` : `A new crash report appeared: ${report.path}.`;
+  }
+  const { path: reportPath, dump } = report;
+  const hex3 = dump.code.toString(HEX_RADIX).padStart(CODE_HEX_DIGITS, "0");
+  const name = EXCEPTION_NAMES.get(hex3) ?? `exception 0x${hex3}`;
+  const where = dump.module == undefined ? "" : ` in ${dump.module}`;
+  return `A new crash report appeared: ${name}${where}, ${reportPath}.`;
+}
+function newest(reports) {
+  return reports.length ? reports.reduce((a, b) => b.time > a.time ? b : a) : undefined;
+}
+
+// src/hint.ts
+var hints = createQueue();
+var OTHER_FILES_NAMED = 2;
 function withinCeiling(host, seconds, step) {
   const abandoned = new AbortController;
   async function ceiling() {
@@ -31577,8 +31724,7 @@ async function readNews(context, chooseOffsets) {
     stored,
     newlyDropped: matcher.newlyDropped,
     scan,
-    isGoneUntold: !isRunning && isGoneUnannounced(cursor, run2, runStart),
-    newReport: await readNewReport(userDataPath, runStart, cursor)
+    reports: await readNewReports({ userDataPath, runStart, cursor, isRunning })
   };
 }
 function createIgnoreMatcher(patterns) {
@@ -31599,20 +31745,15 @@ function createIgnoreMatcher(patterns) {
   }
   return { newlyDropped, findIgnore };
 }
-function isGoneUnannounced(cursor, run2, runStart) {
-  const lastStop = cursor.lastStop == undefined ? undefined : new Date(cursor.lastStop);
-  return cursor.goneRun != run2 && (lastStop == undefined || lastStop < runStart);
-}
 async function announceNews(context, shouldHoldLine) {
   const news = await readNews(context, (announced) => announced);
   if (!news) {
     return;
   }
-  const { run: run2, cursor, stored, newlyDropped, scan, isGoneUntold, newReport } = news;
+  const { run: run2, cursor, stored, newlyDropped, scan, reports } = news;
   const dropped = [...stored, ...newlyDropped].filter(({ isDropped }) => isDropped);
   const line = [
-    ...isGoneUntold ? [`The game went away with no cs2-dev stop.`] : [],
-    ...newReport ? [`A new crash report appeared, which may be a hang snapshot.`] : [],
+    ...reports.crashLine ? [reports.crashLine] : [],
     ...describeErrors(scan, cursor.mod),
     ...dropped.map(({ source }) => `Dropped ignore pattern ${source}: it took too long.`)
   ].join(" ");
@@ -31623,8 +31764,7 @@ async function announceNews(context, shouldHoldLine) {
   await updateCursor(context, (current) => ({
     ...current,
     runStart: run2,
-    ...isGoneUntold ? { goneRun: run2 } : {},
-    ...newReport ? { lastReport: newReport.toISOString() } : {},
+    ...reports.lastRead ? { lastReport: reports.lastRead.toISOString() } : {},
     offsets: scan.offsets
   }), scan.shrunk);
   return line || undefined;
@@ -31672,14 +31812,6 @@ async function settleIgnores(context, scan, named) {
     hits: hits + (added.get(source) ?? 0),
     isDropped
   })));
-}
-async function readNewReport(userDataPath, runStart, { lastReport }) {
-  const folder = crashReportsPath(userDataPath);
-  const names = await readdir2(folder).catch(() => []);
-  const after = Math.max(runStart.getTime(), lastReport ? Date.parse(lastReport) : 0);
-  const times = await Promise.all(names.map((name) => stat4(path8.join(folder, name)).then(({ mtime }) => mtime.getTime(), () => 0)));
-  const newest = Math.max(0, ...times);
-  return newest > after ? new Date(newest) : undefined;
 }
 function sum(items, value) {
   return items.reduce((total, item) => total + value(item), 0);
@@ -31812,10 +31944,10 @@ async function watchScenarios(context, launchTime) {
       return verdict;
     }
     const scenarios = readScenarios(entries);
-    const newest = scenarios.at(-1);
-    if (scenarios.length > started && newest) {
+    const newest2 = scenarios.at(-1);
+    if (scenarios.length > started && newest2) {
       started = scenarios.length;
-      step = `Running the scenario ${newest.name}`;
+      step = `Running the scenario ${newest2.name}`;
       lastBeat = host.now();
       progress(step);
     } else if (secondsSince(host, lastBeat) >= HEARTBEAT_SECONDS) {
@@ -31962,11 +32094,11 @@ import { rm as rm4 } from "node:fs/promises";
 import path12 from "node:path";
 
 // src/asset-guid.ts
-import { access as access2, open, readdir as readdir4 } from "node:fs/promises";
+import { access as access2, open as open2, readdir as readdir4 } from "node:fs/promises";
 import path10 from "node:path";
 async function readAssetGuid(userDataPath, folder, name, type) {
   const archivePath = await findArchive(path10.join(userDataPath, folder), name);
-  const archive = await open(archivePath);
+  const archive = await open2(archivePath);
   try {
     const entry = await readStoredZipEntry(archive, archivePath, `${name}.${type}.cid`);
     const guid3 = new TextDecoder().decode(entry).trim();

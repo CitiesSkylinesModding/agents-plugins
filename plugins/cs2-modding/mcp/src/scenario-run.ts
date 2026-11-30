@@ -2,6 +2,7 @@
 
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { crashReportsPath } from './crash-reports';
 import {
   BOOT_SECONDS,
   isGameRunning,
@@ -14,7 +15,7 @@ import {
 } from './cycle';
 import { errorMessage, MILLISECONDS_PER_SECOND } from './game-host';
 import { isErrorLevel } from './game-log';
-import { crashReportsPath, createIgnoreMatcher, moveCursorPastListing, sum } from './hint';
+import { createIgnoreMatcher, moveCursorPastListing, sum } from './hint';
 import { readIgnores } from './ignores';
 import { cutAt, describeLogs, LOGS_CAP_CHARACTERS } from './log-report';
 import { QUIET_SECONDS, scanLogs } from './scanner';

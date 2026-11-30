@@ -2,9 +2,9 @@
 
 import { access, copyFile, cp, mkdir, mkdtemp, readdir, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { crashReportsPath } from './crash-reports';
 import { toolFolderPath } from './cursor';
 import { isBusy, isMissing } from './game-host';
-import { crashReportsPath } from './hint';
 import { readRunStart } from './scanner';
 
 /**

@@ -70,11 +70,17 @@ export class FakeGame implements GameHost {
   private scheduled: Array<{ readonly at: number; readonly action: () => Promise<void> | void }> =
     [];
 
+  /**
+   * The temporary folder standing for the Windows user profile, removed after each test.
+   */
+  public readonly rootPath: string;
+
   public readonly userDataPath: string;
 
   private markReachedStuck: () => void = () => {};
 
-  public constructor(userDataPath: string) {
+  public constructor(rootPath: string, userDataPath: string) {
+    this.rootPath = rootPath;
     this.userDataPath = userDataPath;
     this.reachedStuck = new Promise(resolve => {
       this.markReachedStuck = resolve;
@@ -232,14 +238,16 @@ export class FakeGame implements GameHost {
 }
 
 /**
- * A fake game over a new temporary user data folder.
+ * A fake game over a new temporary user data folder, nested as the game's is in a user profile,
+ * where the Unity crash folder lies beside it.
  */
 export async function createFakeGame(): Promise<FakeGame> {
-  const userDataPath = await mkdtemp(path.join(tmpdir(), 'cs2-dev-'));
+  const rootPath = await mkdtemp(path.join(tmpdir(), 'cs2-dev-'));
+  const userDataPath = path.join(rootPath, 'AppData', 'LocalLow', 'Colossal Order', 'Game');
 
-  await mkdir(path.join(userDataPath, 'Logs'));
+  await mkdir(path.join(userDataPath, 'Logs'), { recursive: true });
 
-  return new FakeGame(userDataPath);
+  return new FakeGame(rootPath, userDataPath);
 }
 
 export function resultText(result: CallToolResult): string {

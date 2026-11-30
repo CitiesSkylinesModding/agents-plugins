@@ -23,7 +23,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await rm(game.userDataPath, { recursive: true, force: true });
+  await rm(game.rootPath, { recursive: true, force: true });
 });
 
 /**

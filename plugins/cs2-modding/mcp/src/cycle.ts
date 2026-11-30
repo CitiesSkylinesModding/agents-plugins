@@ -4,7 +4,6 @@ import { createReadStream } from 'node:fs';
 import { access, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { text } from 'node:stream/consumers';
-import { updateCursor } from './cursor';
 import { errorMessage, type GameHost, isMissing } from './game-host';
 import { type LogEntry, parseLog } from './game-log';
 import { sceneFlowPath } from './scanner';
@@ -187,8 +186,6 @@ export async function stopGame(context: ToolContext): Promise<StopOutcome> {
     return { kind: 'notRunning' };
   }
 
-  await recordStop(context);
-
   // Only the reaper left: the game is already on its way out.
   const closeFailure = game.length > 0 ? await host.askToEnd() : undefined;
 
@@ -211,21 +208,6 @@ export async function stopGame(context: ToolContext): Promise<StopOutcome> {
     seconds: secondsSince(host, start),
     ...(closeFailure == null ? {} : { closeFailure })
   };
-}
-
-/**
- * Tells the hint this end is the tool's own, before the game goes.
- * A stop must never fail on it: at worst a hint reports the game going away.
- */
-async function recordStop(context: ToolContext): Promise<void> {
-  try {
-    await updateCursor(context, cursor => ({
-      ...cursor,
-      lastStop: context.host.now().toISOString()
-    }));
-  } catch {
-    // The stop is what the caller asked for, and a cancelled one asked nothing of the game.
-  }
 }
 
 /**

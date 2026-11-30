@@ -1,7 +1,6 @@
 // The one line a result or a notification carries: what happened since the last one.
 
-import { readdir, stat } from 'node:fs/promises';
-import path from 'node:path';
+import { readNewReports, type ReportNews } from './crash-reports';
 import { type Cursor, type FileContext, type Offsets, readCursor, updateCursor } from './cursor';
 import type { GameHost } from './game-host';
 import { isErrorLevel } from './game-log';
@@ -44,22 +43,7 @@ export interface LogNews {
 
   readonly scan: LogScan;
 
-  /**
-   * Whether the run's going away is still to be told.
-   */
-  readonly isGoneUntold: boolean;
-
-  /**
-   * The newest crash report still to be told of.
-   */
-  readonly newReport: Date | undefined;
-}
-
-/**
- * The folder Crashpad writes its reports to, under the user data.
- */
-export function crashReportsPath(userDataPath: string): string {
-  return path.join(userDataPath, '.cache', 'backtrace', 'crashpad', 'reports');
+  readonly reports: ReportNews;
 }
 
 /**
@@ -175,8 +159,7 @@ export async function readNews(
     stored,
     newlyDropped: matcher.newlyDropped,
     scan,
-    isGoneUntold: !isRunning && isGoneUnannounced(cursor, run, runStart),
-    newReport: await readNewReport(userDataPath, runStart, cursor)
+    reports: await readNewReports({ userDataPath, runStart, cursor, isRunning })
   };
 }
 
@@ -221,15 +204,6 @@ export function createIgnoreMatcher(patterns: readonly IgnorePattern[]): IgnoreM
 }
 
 /**
- * Whether the run's going away is still to be told: no `cs2-dev` stop since the run started.
- */
-function isGoneUnannounced(cursor: Cursor, run: string, runStart: Date): boolean {
-  const lastStop = cursor.lastStop == undefined ? undefined : new Date(cursor.lastStop);
-
-  return cursor.goneRun != run && (lastStop == undefined || lastStop < runStart);
-}
-
-/**
  * Moves the cursor past what the line covers, and past ignored entries that need no line.
  * With `shouldHoldLine`, news a line would tell stays ahead of the cursor, unannounced.
  */
@@ -243,12 +217,11 @@ async function announceNews(
     return undefined;
   }
 
-  const { run, cursor, stored, newlyDropped, scan, isGoneUntold, newReport } = news;
+  const { run, cursor, stored, newlyDropped, scan, reports } = news;
   const dropped = [...stored, ...newlyDropped].filter(({ isDropped }) => isDropped);
 
   const line = [
-    ...(isGoneUntold ? [`The game went away with no cs2-dev stop.`] : []),
-    ...(newReport ? [`A new crash report appeared, which may be a hang snapshot.`] : []),
+    ...(reports.crashLine ? [reports.crashLine] : []),
     ...describeErrors(scan, cursor.mod),
     ...dropped.map(({ source }) => `Dropped ignore pattern ${source}: it took too long.`)
   ].join(' ');
@@ -265,8 +238,7 @@ async function announceNews(
     current => ({
       ...current,
       runStart: run,
-      ...(isGoneUntold ? { goneRun: run } : {}),
-      ...(newReport ? { lastReport: newReport.toISOString() } : {}),
+      ...(reports.lastRead ? { lastReport: reports.lastRead.toISOString() } : {}),
       offsets: scan.offsets
     }),
     scan.shrunk
@@ -350,34 +322,6 @@ async function settleIgnores(
         isDropped
       }))
   );
-}
-
-/**
- * The newest crash report this run wrote that no hint told of yet.
- * Crashpad also writes one for a hang, a slow boot included, so it proves no death.
- */
-async function readNewReport(
-  userDataPath: string,
-  runStart: Date,
-  { lastReport }: Cursor
-): Promise<Date | undefined> {
-  const folder = crashReportsPath(userDataPath);
-  const names = await readdir(folder).catch((): string[] => []);
-  const after = Math.max(runStart.getTime(), lastReport ? Date.parse(lastReport) : 0);
-
-  const times = await Promise.all(
-    names.map(name =>
-      stat(path.join(folder, name)).then(
-        ({ mtime }) => mtime.getTime(),
-        // Crashpad prunes its reports on its own.
-        () => 0
-      )
-    )
-  );
-
-  const newest = Math.max(0, ...times);
-
-  return newest > after ? new Date(newest) : undefined;
 }
 
 export function sum<T>(items: readonly T[], value: (item: T) => number): number {

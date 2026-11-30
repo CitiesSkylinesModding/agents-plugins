@@ -347,9 +347,164 @@ function cursorPath(userDataPath) {
   return path3.join(toolFolderPath(userDataPath), "cursor.json");
 }
 
-// src/hint.ts
-import { readdir as readdir2, stat as stat2 } from "node:fs/promises";
-import path6 from "node:path";
+// src/crash-reports.ts
+import { open, readdir, stat } from "node:fs/promises";
+import path4 from "node:path";
+var EXCEPTION_NAMES = new Map([
+  ["c0000005", `access violation`],
+  ["c00000fd", `stack overflow`],
+  ["40000015", `abort`],
+  ["c0000374", `heap corruption`],
+  ["c0000409", `fail-fast`],
+  ["c000001d", `illegal instruction`],
+  ["e06d7363", `C++ exception`]
+]);
+var SIMULATED_EXCEPTION_CODE = 85436397;
+var MINIDUMP_SIGNATURE = 1347241037;
+var MODULE_LIST_STREAM_TYPE = 4;
+var EXCEPTION_STREAM_TYPE = 6;
+var HEADER_SIZE = 16;
+var STREAM_COUNT_AT = 8;
+var DIRECTORY_AT = 12;
+var ENTRY_SIZE = 12;
+var ENTRY_OFFSET_AT = 8;
+var EXCEPTION_CODE_AT = 8;
+var EXCEPTION_ADDRESS_AT = 24;
+var EXCEPTION_RECORD_SIZE = 32;
+var MODULE_SIZE = 108;
+var MODULE_SIZE_AT = 8;
+var MODULE_NAME_AT = 20;
+var WORD_SIZE = 4;
+var HEX_RADIX = 16;
+var CODE_HEX_DIGITS = 8;
+function crashReportsPath(userDataPath) {
+  return path4.join(userDataPath, ".cache", "backtrace", "crashpad", "reports");
+}
+function unityCrashesPath(userDataPath) {
+  const companyPath = path4.dirname(userDataPath);
+  const appDataPath = path4.dirname(path4.dirname(companyPath));
+  return path4.join(appDataPath, "Local", "Temp", path4.basename(companyPath), path4.basename(userDataPath), "Crashes");
+}
+async function readNewReports({
+  userDataPath,
+  runStart,
+  cursor,
+  isRunning
+}) {
+  const after = Math.max(runStart.getTime(), cursor.lastReport ? Date.parse(cursor.lastReport) : 0);
+  const [dumps, folders] = await Promise.all([
+    listEntries(crashReportsPath(userDataPath)),
+    listEntries(unityCrashesPath(userDataPath))
+  ]);
+  const reports = await Promise.all([
+    ...dumps.map((dumpPath) => readCrashpadReport(dumpPath, after)),
+    ...folders.map((folderPath) => readUnityCrash(folderPath, after, isRunning))
+  ]);
+  const read = reports.filter((report) => report != null);
+  const crashes = read.filter((report) => report.kind == "unity" || report.dump.code != SIMULATED_EXCEPTION_CODE);
+  const newCrash = newest(crashes);
+  return {
+    crashLine: newCrash && describeCrash(newCrash),
+    lastRead: newest(read)?.time
+  };
+}
+async function listEntries(folderPath) {
+  const names = await readdir(folderPath).catch(() => []);
+  return names.map((name) => path4.join(folderPath, name));
+}
+async function readNewTime(entryPath, after) {
+  const time = await stat(entryPath).then(({ mtime }) => mtime.getTime(), () => 0);
+  return time > after ? new Date(time) : undefined;
+}
+async function readCrashpadReport(dumpPath, after) {
+  const time = await readNewTime(dumpPath, after);
+  if (!time) {
+    return;
+  }
+  const dump = await readDump(dumpPath).catch(() => {
+    return;
+  });
+  return dump && { kind: "crashpad", time, path: dumpPath, dump };
+}
+async function readUnityCrash(folderPath, after, isRunning) {
+  const time = await readNewTime(folderPath, after);
+  if (!time) {
+    return;
+  }
+  const hasLog = await stat(path4.join(folderPath, "Player.log")).then(() => true, () => false);
+  return hasLog || !isRunning ? { kind: "unity", time, path: folderPath, hasLog } : undefined;
+}
+async function readDump(filePath) {
+  const file = await open(filePath, "r");
+  try {
+    const streams = await readDirectory(file);
+    const recordAt = streams.get(EXCEPTION_STREAM_TYPE);
+    const listAt = streams.get(MODULE_LIST_STREAM_TYPE);
+    if (recordAt == undefined) {
+      throw new Error(`The dump holds no exception.`);
+    }
+    const record = await readAt(file, recordAt, EXCEPTION_RECORD_SIZE);
+    const address = record.readBigUInt64LE(EXCEPTION_ADDRESS_AT);
+    return {
+      code: record.readUInt32LE(EXCEPTION_CODE_AT),
+      module: listAt == undefined ? undefined : await findModule(file, listAt, address)
+    };
+  } finally {
+    await file.close();
+  }
+}
+async function readDirectory(file) {
+  const header = await readAt(file, 0, HEADER_SIZE);
+  if (header.readUInt32LE(0) != MINIDUMP_SIGNATURE) {
+    throw new Error(`The file is no minidump.`);
+  }
+  const count = header.readUInt32LE(STREAM_COUNT_AT);
+  const directory = await readAt(file, header.readUInt32LE(DIRECTORY_AT), count * ENTRY_SIZE);
+  return new Map(Array.from({ length: count }, (_, i) => [
+    directory.readUInt32LE(i * ENTRY_SIZE),
+    directory.readUInt32LE(i * ENTRY_SIZE + ENTRY_OFFSET_AT)
+  ]));
+}
+async function findModule(file, listAt, address) {
+  const countWord = await readAt(file, listAt, WORD_SIZE);
+  const count = countWord.readUInt32LE(0);
+  const list = await readAt(file, listAt + WORD_SIZE, count * MODULE_SIZE);
+  for (let i = 0;i < count; i++) {
+    const entry = i * MODULE_SIZE;
+    const base = list.readBigUInt64LE(entry);
+    const size = BigInt(list.readUInt32LE(entry + MODULE_SIZE_AT));
+    if (address >= base && address < base + size) {
+      const name = await readString(file, list.readUInt32LE(entry + MODULE_NAME_AT));
+      return path4.win32.basename(name);
+    }
+  }
+  return;
+}
+async function readString(file, at) {
+  const lengthWord = await readAt(file, at, WORD_SIZE);
+  const text = await readAt(file, at + WORD_SIZE, lengthWord.readUInt32LE(0));
+  return text.toString("utf16le");
+}
+async function readAt(file, position, length) {
+  const { bytesRead, buffer } = await file.read(Buffer.alloc(length), 0, length, position);
+  if (bytesRead < length) {
+    throw new RangeError(`The file ends before byte ${position + length}.`);
+  }
+  return buffer;
+}
+function describeCrash(report) {
+  if (report.kind == "unity") {
+    return report.hasLog ? `A new crash report appeared: ${report.path}; its Player.log ends on the crash.` : `A new crash report appeared: ${report.path}.`;
+  }
+  const { path: reportPath, dump } = report;
+  const hex = dump.code.toString(HEX_RADIX).padStart(CODE_HEX_DIGITS, "0");
+  const name = EXCEPTION_NAMES.get(hex) ?? `exception 0x${hex}`;
+  const where = dump.module == undefined ? "" : ` in ${dump.module}`;
+  return `A new crash report appeared: ${name}${where}, ${reportPath}.`;
+}
+function newest(reports) {
+  return reports.length ? reports.reduce((a, b) => b.time > a.time ? b : a) : undefined;
+}
 
 // src/game-log.ts
 var EXCEPTION_LEVEL = "EXCEPTION";
@@ -417,12 +572,12 @@ ${line}`;
   return entries.filter((entry) => entry.time >= since);
 }
 function createLogParser() {
-  let open;
+  let open2;
   function push(line) {
     const groups = entryPattern.exec(line.text)?.groups;
     if (groups) {
-      const ended = open;
-      open = {
+      const ended = open2;
+      open2 = {
         line,
         logger: undefined,
         level: groups.level ?? "",
@@ -431,35 +586,35 @@ function createLogParser() {
       };
       return ended && closeEntry(ended);
     }
-    if (line.text && open) {
-      open.lines.push(line.text);
+    if (line.text && open2) {
+      open2.lines.push(line.text);
     }
     return;
   }
   return {
     push,
-    openOffset: () => open?.line.offset,
-    finish: () => open && closeEntry(open)
+    openOffset: () => open2?.line.offset,
+    finish: () => open2 && closeEntry(open2)
   };
 }
 function createPlayerLogParser() {
-  let open;
+  let open2;
   let exception;
   let isConfirmed = false;
   function push(line) {
     const { text } = line;
-    if (open) {
+    if (open2) {
       if (!text) {
         return takeOpen();
       }
-      const ended = open;
+      const ended = open2;
       if (startTagged(line)) {
         return closeEntry(ended);
       }
       if (!nativeFramePattern.test(text)) {
-        open.lines.push(text);
+        open2.lines.push(text);
       }
-      return open.lines.length < PLAYER_ENTRY_LINES ? undefined : takeOpen();
+      return open2.lines.length < PLAYER_ENTRY_LINES ? undefined : takeOpen();
     }
     if (exception) {
       return pushToException(exception, line);
@@ -493,7 +648,7 @@ function createPlayerLogParser() {
     if (!groups) {
       return false;
     }
-    open = {
+    open2 = {
       line,
       logger: groups.logger,
       level: groups.level ?? "",
@@ -514,8 +669,8 @@ function createPlayerLogParser() {
     }
   }
   function takeOpen() {
-    const ended = open;
-    open = undefined;
+    const ended = open2;
+    open2 = undefined;
     return ended && closeEntry(ended);
   }
   function takeException() {
@@ -526,7 +681,7 @@ function createPlayerLogParser() {
   }
   return {
     push,
-    openOffset: () => (open ?? exception)?.line.offset,
+    openOffset: () => (open2 ?? exception)?.line.offset,
     finish: () => takeOpen() ?? takeException()
   };
 }
@@ -549,7 +704,7 @@ function readStamp(groups) {
 
 // src/ignores.ts
 import { readFile as readFile3, rm } from "node:fs/promises";
-import path4 from "node:path";
+import path5 from "node:path";
 import { createContext, Script } from "node:vm";
 var IGNORE_INPUT_CHARACTERS = 4096;
 var MATCH_MILLISECONDS = 50;
@@ -611,13 +766,13 @@ function isIgnorePattern(item) {
   return typeof item == "object" && item != null && "source" in item && typeof item.source == "string" && "hits" in item && typeof item.hits == "number";
 }
 function ignoresPath(userDataPath) {
-  return path4.join(toolFolderPath(userDataPath), "ignores.json");
+  return path5.join(toolFolderPath(userDataPath), "ignores.json");
 }
 
 // src/scanner.ts
 import { createReadStream } from "node:fs";
-import { readdir, stat } from "node:fs/promises";
-import path5 from "node:path";
+import { readdir as readdir2, stat as stat2 } from "node:fs/promises";
+import path6 from "node:path";
 var QUIET_SECONDS = 2;
 var TWIN_HOLD_SECONDS = QUIET_SECONDS;
 var HEAD_BYTES = 65536;
@@ -635,8 +790,8 @@ async function scanLogs(request) {
   const namesMod = createModCheck(request.mod);
   const files = await listLogFiles(basePath);
   for (const file of files.filter((name) => hasFile?.(name) ?? true)) {
-    const filePath = path5.join(basePath, file);
-    const fileStat = await stat(filePath).catch(ignoreMissing);
+    const filePath = path6.join(basePath, file);
+    const fileStat = await stat2(filePath).catch(ignoreMissing);
     if (!fileStat) {
       continue;
     }
@@ -681,10 +836,10 @@ function readRunStart(basePath) {
   return readFirstStamp(sceneFlowPath(basePath));
 }
 function sceneFlowPath(basePath) {
-  return path5.join(basePath, "Logs", "SceneFlow.log");
+  return path6.join(basePath, "Logs", "SceneFlow.log");
 }
 async function listLogFiles(basePath) {
-  const names = await readdir(path5.join(basePath, "Logs")).catch((error) => {
+  const names = await readdir2(path6.join(basePath, "Logs")).catch((error) => {
     if (isMissing(error)) {
       return [];
     }
@@ -789,7 +944,7 @@ function createTwinCheck(request) {
     if (/[/\\]/u.test(logger)) {
       return false;
     }
-    const logPath = path5.join(basePath, "Logs", `${logger}.log`);
+    const logPath = path6.join(basePath, "Logs", `${logger}.log`);
     const time = await readFirstStamp(logPath).catch(() => {
       return;
     });
@@ -801,7 +956,7 @@ function tally(kinds, request, {
   file,
   namesMod
 }) {
-  const logger = entry.logger ?? path5.basename(file, ".log");
+  const logger = entry.logger ?? path6.basename(file, ".log");
   const key = kindKey(logger, entry);
   const known = kinds.get(key);
   const isModNamed = namesMod(logger, entry.text);
@@ -860,9 +1015,6 @@ function ignoreMissing(error) {
 // src/hint.ts
 var hints = createQueue();
 var OTHER_FILES_NAMED = 2;
-function crashReportsPath(userDataPath) {
-  return path6.join(userDataPath, ".cache", "backtrace", "crashpad", "reports");
-}
 function withinCeiling(host, seconds, step) {
   const abandoned = new AbortController;
   async function ceiling() {
@@ -920,8 +1072,7 @@ async function readNews(context, chooseOffsets) {
     stored,
     newlyDropped: matcher.newlyDropped,
     scan,
-    isGoneUntold: !isRunning && isGoneUnannounced(cursor, run2, runStart),
-    newReport: await readNewReport(userDataPath, runStart, cursor)
+    reports: await readNewReports({ userDataPath, runStart, cursor, isRunning })
   };
 }
 function createIgnoreMatcher(patterns) {
@@ -942,20 +1093,15 @@ function createIgnoreMatcher(patterns) {
   }
   return { newlyDropped, findIgnore };
 }
-function isGoneUnannounced(cursor, run2, runStart) {
-  const lastStop = cursor.lastStop == undefined ? undefined : new Date(cursor.lastStop);
-  return cursor.goneRun != run2 && (lastStop == undefined || lastStop < runStart);
-}
 async function announceNews(context, shouldHoldLine) {
   const news = await readNews(context, (announced) => announced);
   if (!news) {
     return;
   }
-  const { run: run2, cursor, stored, newlyDropped, scan, isGoneUntold, newReport } = news;
+  const { run: run2, cursor, stored, newlyDropped, scan, reports } = news;
   const dropped = [...stored, ...newlyDropped].filter(({ isDropped }) => isDropped);
   const line = [
-    ...isGoneUntold ? [`The game went away with no cs2-dev stop.`] : [],
-    ...newReport ? [`A new crash report appeared, which may be a hang snapshot.`] : [],
+    ...reports.crashLine ? [reports.crashLine] : [],
     ...describeErrors(scan, cursor.mod),
     ...dropped.map(({ source }) => `Dropped ignore pattern ${source}: it took too long.`)
   ].join(" ");
@@ -966,8 +1112,7 @@ async function announceNews(context, shouldHoldLine) {
   await updateCursor(context, (current) => ({
     ...current,
     runStart: run2,
-    ...isGoneUntold ? { goneRun: run2 } : {},
-    ...newReport ? { lastReport: newReport.toISOString() } : {},
+    ...reports.lastRead ? { lastReport: reports.lastRead.toISOString() } : {},
     offsets: scan.offsets
   }), scan.shrunk);
   return line || undefined;
@@ -1015,14 +1160,6 @@ async function settleIgnores(context, scan, named) {
     hits: hits + (added.get(source) ?? 0),
     isDropped
   })));
-}
-async function readNewReport(userDataPath, runStart, { lastReport }) {
-  const folder = crashReportsPath(userDataPath);
-  const names = await readdir2(folder).catch(() => []);
-  const after = Math.max(runStart.getTime(), lastReport ? Date.parse(lastReport) : 0);
-  const times = await Promise.all(names.map((name) => stat2(path6.join(folder, name)).then(({ mtime }) => mtime.getTime(), () => 0)));
-  const newest = Math.max(0, ...times);
-  return newest > after ? new Date(newest) : undefined;
 }
 function sum(items, value) {
   return items.reduce((total, item) => total + value(item), 0);
@@ -1099,12 +1236,12 @@ async function watchStep({ host, userDataPath, print }, state, signal) {
   if (!news) {
     return state;
   }
-  const { run: run2, stored, scan, isGoneUntold, newReport } = news;
+  const { run: run2, stored, scan, reports } = news;
   const shown = [...scan.kinds.values()].filter((kind) => kind.ignoredBy == undefined);
   const { state: gate, shouldSpeak } = advanceGate(state.gate, {
     now: host.now().getTime() / MILLISECONDS_PER_SECOND,
     kinds: shown.map((kind) => kind.key),
-    isUrgent: isGoneUntold || newReport != null || stored.some((item) => item.isDropped)
+    isUrgent: reports.crashLine != null || stored.some((item) => item.isDropped)
   });
   const wasUntold = state.run == run2 && state.hasUntoldKinds;
   const hasUntoldKinds = !shouldSpeak && (wasUntold || shown.length > 0);

@@ -42,7 +42,7 @@ export interface GateInput {
 
   /**
    * What skips the settle and the gap:
-   * the game went away, a crash report appeared, or a pattern was dropped, none of which repeats.
+   * a crash report appeared or a pattern was dropped, neither of which repeats.
    */
   readonly isUrgent: boolean;
 }

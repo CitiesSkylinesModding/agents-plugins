@@ -41,17 +41,7 @@ export interface Cursor {
   readonly runStart?: string | undefined;
 
   /**
-   * When a `cs2-dev` call last asked the game to end.
-   */
-  readonly lastStop?: string | undefined;
-
-  /**
-   * The run whose going away a hint already reported.
-   */
-  readonly goneRun?: string | undefined;
-
-  /**
-   * The newest crash report a hint already reported.
+   * The newest crash report a hint already read: a crash it told, or a hang snapshot it passed.
    */
   readonly lastReport?: string | undefined;
 

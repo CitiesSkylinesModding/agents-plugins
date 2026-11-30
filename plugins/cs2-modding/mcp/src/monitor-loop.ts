@@ -92,14 +92,14 @@ async function watchStep(
     return state;
   }
 
-  const { run, stored, scan, isGoneUntold, newReport } = news;
+  const { run, stored, scan, reports } = news;
 
   const shown = [...scan.kinds.values()].filter(kind => kind.ignoredBy == undefined);
 
   const { state: gate, shouldSpeak } = advanceGate(state.gate, {
     now: host.now().getTime() / MILLISECONDS_PER_SECOND,
     kinds: shown.map(kind => kind.key),
-    isUrgent: isGoneUntold || newReport != undefined || stored.some(item => item.isDropped)
+    isUrgent: reports.crashLine != undefined || stored.some(item => item.isDropped)
   });
 
   const wasUntold = state.run == run && state.hasUntoldKinds;

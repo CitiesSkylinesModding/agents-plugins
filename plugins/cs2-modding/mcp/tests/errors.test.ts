@@ -45,7 +45,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await rm(game.userDataPath, { recursive: true, force: true });
+  await rm(game.rootPath, { recursive: true, force: true });
 });
 
 /**
@@ -60,12 +60,7 @@ async function runningGame(): Promise<void> {
 /**
  * How a hint opens, whatever it tells first.
  */
-const HINT_OPENINGS = [
-  `The game went away`,
-  `A new crash report`,
-  `Errors: `,
-  `Dropped ignore pattern`
-];
+const HINT_OPENINGS = [`A new crash report`, `Errors: `, `Dropped ignore pattern`];
 
 /**
  * The hint a result carries, its last line, undefined with none.
@@ -423,10 +418,6 @@ describe(`the hint`, () => {
     await statusHint();
 
     game.exit();
-    await updateCursor(context, cursor => ({
-      ...cursor,
-      lastStop: game.now().toISOString()
-    }));
 
     await game.sleep(1000);
     await rm(game.logPath('SceneFlow'));
@@ -436,53 +427,6 @@ describe(`the hint`, () => {
     await game.sleep(QUIET_MILLISECONDS);
 
     expect(await statusHint()).toBe(`Errors: 1 new, 1 kind, 1 in Player.log. See logs.`);
-  });
-
-  test(`reports the game going away with no cs2-dev stop, once`, async () => {
-    await runningGame();
-    await statusHint();
-    game.exit();
-
-    expect(await statusHint()).toBe(`The game went away with no cs2-dev stop.`);
-    expect(await statusHint()).toBeUndefined();
-  });
-
-  test(`reports the game going away after a stop of an earlier run`, async () => {
-    await runningGame();
-    await updateCursor(context, cursor => ({
-      ...cursor,
-      lastStop: game.now().toISOString()
-    }));
-
-    await game.sleep(1000);
-    await rm(game.logPath('SceneFlow'));
-    await runningGame();
-    await statusHint();
-    game.exit();
-
-    expect(await statusHint()).toBe(`The game went away with no cs2-dev stop.`);
-  });
-
-  test(`reports the game going away after a stop its caller cancelled`, async () => {
-    await runningGame();
-    await statusHint();
-
-    const cancel = new AbortController();
-
-    game.stuckOn = 'findPids';
-
-    const stopping = stop({ ...context, signal: cancel.signal });
-
-    await game.reachedStuck;
-    cancel.abort();
-    await stopping;
-    game.releaseOldest();
-
-    // The step left behind writes on real time, whatever the game's clock says.
-    await Bun.sleep(100);
-    game.exit();
-
-    expect(await statusHint()).toBe(`The game went away with no cs2-dev stop.`);
   });
 
   test(`says nothing of a game the tool stopped`, async () => {
@@ -500,9 +444,132 @@ describe(`the hint`, () => {
 
   test(`reports a new crash report, without calling it a death`, async () => {
     await runningGame();
-    await crashReport();
 
-    expect(await statusHint()).toBe(`A new crash report appeared, which may be a hang snapshot.`);
+    const report = await crashReport();
+
+    expect(await statusHint()).toBe(`A new crash report appeared: access violation, ${report}.`);
+    expect(await statusHint()).toBeUndefined();
+  });
+
+  test(`names the module the fault fell in by its file name`, async () => {
+    await runningGame();
+
+    const report = await crashReport(
+      minidump({
+        code: STACK_OVERFLOW,
+        address: 0x7f_f0_00_00_10_00n,
+        module: {
+          name: String.raw`S:\steamapps\common\Cities Skylines II\lib_burst_generated.dll`,
+          base: 0x7f_f0_00_00_00_00n,
+          size: 0x10_00_00
+        }
+      })
+    );
+
+    expect(await statusHint()).toBe(
+      `A new crash report appeared: stack overflow in lib_burst_generated.dll, ${report}.`
+    );
+  });
+
+  test(`names an unnamed code by its hex, and no module for a fault outside them`, async () => {
+    await runningGame();
+
+    const report = await crashReport(
+      minidump({
+        code: 0x12_34_56_78,
+        address: 0x10n,
+        module: { name: 'game.dll', base: 0x7f_f0_00_00_00_00n, size: 0x10_00_00 }
+      })
+    );
+
+    expect(await statusHint()).toBe(
+      `A new crash report appeared: exception 0x12345678, ${report}.`
+    );
+  });
+
+  test(`passes over a hang snapshot, telling a crash report written after it`, async () => {
+    await runningGame();
+    await crashReport(minidump({ code: HANG_SNAPSHOT }));
+
+    expect(await statusHint()).toBeUndefined();
+
+    const report = await crashReport();
+
+    expect(await statusHint()).toBe(`A new crash report appeared: access violation, ${report}.`);
+  });
+
+  test(`holds a report still being written, telling it once it reads whole`, async () => {
+    await runningGame();
+
+    const whole = minidump({
+      address: 0x10n,
+      module: { name: 'game.dll', base: 0n, size: 0x10_00 }
+    });
+
+    await crashReport('', 'growing.dmp');
+
+    expect(await statusHint()).toBeUndefined();
+
+    // Short of the module's name alone.
+    await crashReport(whole.subarray(0, -2), 'growing.dmp');
+
+    expect(await statusHint()).toBeUndefined();
+
+    const report = await crashReport(whole, 'growing.dmp');
+
+    expect(await statusHint()).toBe(
+      `A new crash report appeared: access violation in game.dll, ${report}.`
+    );
+  });
+
+  test(`stays silent on a report the game left unreadable as it went away`, async () => {
+    await runningGame();
+    await crashReport('');
+
+    game.exit();
+
+    expect(await statusHint()).toBeUndefined();
+  });
+
+  test(`tells a Unity crash folder by its path once its log lands`, async () => {
+    await runningGame();
+
+    const folder = await unityCrash();
+
+    expect(await statusHint()).toBeUndefined();
+
+    await landLog(folder, `Loading.\nReceived signal SIGABRT\n`);
+
+    expect(await statusHint()).toBe(
+      `A new crash report appeared: ${folder}; its Player.log ends on the crash.`
+    );
+    expect(await statusHint()).toBeUndefined();
+  });
+
+  test(`tells a Unity crash folder without its log once the game is gone`, async () => {
+    await runningGame();
+
+    const folder = await unityCrash();
+
+    game.exit();
+
+    expect(await statusHint()).toBe(`A new crash report appeared: ${folder}.`);
+  });
+
+  test(`tells a Unity crash folder once, whatever reaches its log after`, async () => {
+    await runningGame();
+
+    const folder = await unityCrash(`Loading.\nReceived signal SIGABRT\n`);
+
+    expect(await statusHint()).toContain(folder);
+
+    await game.sleep(1000);
+
+    const log = path.join(folder, 'Player.log');
+
+    await writeFile(log, `Loading.\nReceived signal SIGABRT\nObtained 30 stack frames\n`);
+    await utimes(log, game.now(), game.now());
+
     expect(await statusHint()).toBeUndefined();
   });
 
@@ -517,7 +584,9 @@ describe(`the hint`, () => {
   test(`tells a restart of the run it ended, whose errors no later result can count`, async () => {
     await runningGame();
     await settledError(`It failed.`);
-    await crashReport();
+
+    const report = await crashReport();
+
     game.exit();
 
     game.onLaunch = () => {
@@ -528,8 +597,7 @@ describe(`the hint`, () => {
     const result = await restart(context, {});
 
     expect(resultText(result)).toContain(
-      `The game went away with no cs2-dev stop. ` +
-        `A new crash report appeared, which may be a hang snapshot. ` +
+      `A new crash report appeared: access violation, ${report}. ` +
         `Errors: 1 new, 1 kind, 1 in Logs/MyMod.log. See logs.`
     );
     expect(resultText(result)).toContain(`previous: true`);
@@ -686,7 +754,7 @@ describe(`a storm`, () => {
 
     const hint = await statusHint();
 
-    expect(hint).toMatch(/^The game went away with no cs2-dev stop\. Errors: \d+ new, 23 kinds,/u);
+    expect(hint).toMatch(/^Errors: \d+ new, 23 kinds,/u);
   });
 
   test(`merges numbers that vary, hexadecimal ones included`, async () => {
@@ -1032,10 +1100,13 @@ describe(`the cursor`, () => {
   test(`keeps every field of parallel writes`, async () => {
     await Promise.all([
       updateCursor(context, cursor => ({ ...cursor, mod: 'MyMod' })),
-      updateCursor(context, cursor => ({ ...cursor, goneRun: 'a run' }))
+      updateCursor(context, cursor => ({ ...cursor, lastReport: 'a time' }))
     ]);
 
-    expect(await readCursor(game.userDataPath)).toMatchObject({ mod: 'MyMod', goneRun: 'a run' });
+    expect(await readCursor(game.userDataPath)).toMatchObject({
+      mod: 'MyMod',
+      lastReport: 'a time'
+    });
   });
 
   test(`takes concurrent writes`, async () => {
@@ -1346,19 +1417,17 @@ describe('ignore_error', () => {
     expect(await readIgnores(game.userDataPath)).toEqual([]);
   });
 
-  test(`silences neither the game going away nor a crash report`, async () => {
+  test(`does not silence a crash report`, async () => {
     await runningGame();
     await ignore('.');
     await crashReport();
     await statusHint();
-    await crashReport();
-    await settledError(`Anything.`);
-    game.exit();
 
-    expect(await statusHint()).toBe(
-      `The game went away with no cs2-dev stop. ` +
-        `A new crash report appeared, which may be a hang snapshot.`
-    );
+    const report = await crashReport();
+
+    await settledError(`Anything.`);
+
+    expect(await statusHint()).toBe(`A new crash report appeared: access violation, ${report}.`);
   });
 });
 
@@ -1596,22 +1665,23 @@ describe(`the monitor`, () => {
     expect(await monitorFor(10)).toEqual([`Errors: 1 new, 1 kind, 1 in Logs/MyMod.log. See logs.`]);
   });
 
-  test(`reports the game going away at once`, async () => {
-    await runningGame();
-    await statusHint();
-    game.exit();
-
-    expect(await monitorFor(1)).toEqual([`The game went away with no cs2-dev stop.`]);
-  });
-
   test(`reports a crash report at once, the game alive and no error logged`, async () => {
     await runningGame();
     await statusHint();
-    await crashReport();
+
+    const report = await crashReport();
 
     expect(await monitorFor(1)).toEqual([
-      `A new crash report appeared, which may be a hang snapshot.`
+      `A new crash report appeared: access violation, ${report}.`
     ]);
+  });
+
+  test(`stays silent on a hang snapshot`, async () => {
+    await runningGame();
+    await statusHint();
+    await crashReport(minidump({ code: HANG_SNAPSHOT }));
+
+    expect(await monitorFor(1)).toEqual([]);
   });
 
   test(`says nothing of what a result already announced`, async () => {
@@ -1829,14 +1899,105 @@ function scanRun(request: Partial<ScanRequest>): Promise<LogScan> {
 }
 
 /**
- * Crashpad writes a report, stamped on the game's clock.
+ * The code of an access violation, a real crash.
  */
-async function crashReport(): Promise<void> {
+const ACCESS_VIOLATION = 0xc0_00_00_05;
+
+const STACK_OVERFLOW = 0xc0_00_00_fd;
+
+/**
+ * The code Crashpad gives a dump of a process it leaves running, a hang snapshot.
+ */
+const HANG_SNAPSHOT = 0x5_17_a7_ed;
+
+/**
+ * Crashpad writes a report, stamped on the game's clock, empty as one it just created.
+ * Returns its path.
+ */
+async function crashReport(
+  content: Buffer | '' = minidump(),
+  name = `${game.seconds()}.dmp`
+): Promise<string> {
   const folder = path.join(game.userDataPath, '.cache', 'backtrace', 'crashpad', 'reports');
-  const report = path.join(folder, `${game.seconds()}.dmp`);
+  const report = path.join(folder, name);
 
   await game.sleep(1000);
   await mkdir(folder, { recursive: true });
-  await writeFile(report, '');
+  await writeFile(report, content);
   await utimes(report, game.now(), game.now());
+
+  return report;
+}
+
+/**
+ * Unity's crash handler writes a crash folder, stamped on the game's clock.
+ * It holds a copy of `Player.log` only where the test gives one.
+ * Returns its path.
+ */
+async function unityCrash(log?: string): Promise<string> {
+  const crashes = path.join(game.rootPath, 'AppData', 'Local', 'Temp', 'Colossal Order', 'Game');
+  const folder = path.join(crashes, 'Crashes', `Crash_${game.seconds()}`);
+
+  await game.sleep(1000);
+  await mkdir(folder, { recursive: true });
+
+  if (log != undefined) {
+    await writeFile(path.join(folder, 'Player.log'), log);
+    await utimes(path.join(folder, 'Player.log'), game.now(), game.now());
+  }
+
+  await utimes(folder, game.now(), game.now());
+
+  return folder;
+}
+
+/**
+ * Writes a Unity crash folder's log a second on, as its handler does last.
+ */
+async function landLog(folder: string, log: string): Promise<void> {
+  await game.sleep(1000);
+  await writeFile(path.join(folder, 'Player.log'), log);
+  await utimes(folder, game.now(), game.now());
+}
+
+interface DumpSpec {
+  readonly code?: number;
+  readonly address?: bigint;
+  readonly module?: { readonly name: string; readonly base: bigint; readonly size: number };
+}
+
+/**
+ * The smallest minidump holding an exception record and, with a module, a one-module list:
+ * a header, the directory, the record, the list, the module's name.
+ */
+function minidump({ code = ACCESS_VIOLATION, address = 0n, module }: DumpSpec = {}): Buffer {
+  const directoryAt = 32;
+  const exceptionAt = directoryAt + 12 * (module ? 2 : 1);
+  const listAt = exceptionAt + 168;
+  const nameAt = listAt + 4 + 108;
+  const name = Buffer.from(module?.name ?? '', 'utf16le');
+  const dump = Buffer.alloc(module ? nameAt + 4 + name.length : listAt);
+
+  dump.write('MDMP', 0, 'latin1');
+  dump.writeUInt32LE(module ? 2 : 1, 8);
+  dump.writeUInt32LE(directoryAt, 12);
+  dump.writeUInt32LE(6, directoryAt);
+  dump.writeUInt32LE(168, directoryAt + 4);
+  dump.writeUInt32LE(exceptionAt, directoryAt + 8);
+  dump.writeUInt32LE(code, exceptionAt + 8);
+  dump.writeBigUInt64LE(address, exceptionAt + 24);
+
+  if (module) {
+    dump.writeUInt32LE(4, directoryAt + 12);
+    dump.writeUInt32LE(4 + 108, directoryAt + 16);
+    dump.writeUInt32LE(listAt, directoryAt + 20);
+    dump.writeUInt32LE(1, listAt);
+    dump.writeBigUInt64LE(module.base, listAt + 4);
+    dump.writeUInt32LE(module.size, listAt + 4 + 8);
+    dump.writeUInt32LE(nameAt, listAt + 4 + 20);
+    dump.writeUInt32LE(name.length, nameAt);
+    name.copy(dump, nameAt + 4);
+  }
+
+  return dump;
 }

@@ -110,12 +110,12 @@ describe('advanceGate', () => {
     expect(lines).toEqual([2, 32, 102, 102 + GAP_SECONDS]);
   });
 
-  test(`lets the game going away skip the settle and the gap`, () => {
+  test(`lets an urgent scan skip the settle and the gap`, () => {
     const first = advanceGate(initialGate, { now: 0, kinds: ['a'], isUrgent: false });
     const second = advanceGate(first.state, { now: 2, kinds: [], isUrgent: false });
-    const gone = advanceGate(second.state, { now: 3, kinds: [], isUrgent: true });
+    const urgent = advanceGate(second.state, { now: 3, kinds: [], isUrgent: true });
 
     expect(second.shouldSpeak).toBe(true);
-    expect(gone.shouldSpeak).toBe(true);
+    expect(urgent.shouldSpeak).toBe(true);
   });
 });
