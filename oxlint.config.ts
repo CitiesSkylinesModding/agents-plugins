@@ -25,7 +25,10 @@ export default defineConfig({
     'unicorn/prefer-dom-node-dataset': 'off',
     'unicorn/prefer-dom-node-remove': 'off',
     'unicorn/prefer-dom-node-text-content': 'off',
-    'unicorn/prefer-modern-dom-apis': 'off'
+    'unicorn/prefer-modern-dom-apis': 'off',
+    // The formatter, oxfmt, lowercases hex digits and the rule wants them uppercase. Drop this once
+    // @toverux/blanc-hopital turns the rule off in its agnostic preset.
+    'unicorn/number-literal-case': 'off'
   },
   overrides: [
     {
