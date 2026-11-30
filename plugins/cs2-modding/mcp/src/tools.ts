@@ -441,7 +441,8 @@ function readStartGuid(
 /**
  * What `Logs/Modding.log` shows of a mod's load since the launch.
  * Its Burst line is printed by [symbol: Colossal.IO.AssetDatabase.ExecutableAsset],
- * its load and error lines by [symbol: Game.Modding.ModManager].
+ * its load, error, and UI module lines by [symbol: Game.Modding.ModManager],
+ * the UI module line's asset slot by [symbol: Colossal.IO.AssetDatabase.AssetData].
  */
 async function describeModLoad(
   userDataPath: string,
@@ -477,10 +478,24 @@ async function describeModLoad(
 
   const errors = lines.filter(line => line.startsWith(`Error initializing mod ${mod}, `));
 
+  // The UI module line names the module's asset, by its plain name and by a percent-encoded URI,
+  // so the name matches in its plain slot. Each installed copy registers its own, whichever
+  // assembly loaded, and the line names the folder for a mod without Burst code.
+  // Each initialization pass logs every UI module again, hence the set.
+  const uiModuleLines = new Set(
+    lines
+      .filter(line => line.startsWith(`Registered UI Module `))
+      .filter(line => line.includes(` from ${mod} (UIModuleAsset:`))
+      .map(line => /\[(?<uri>assetdb:\/\/[^\]]+)\]\)$/u.exec(line)?.groups?.uri)
+      .filter(uri => uri != undefined)
+      .map(uri => `Mod ${mod}: UI module registered from ${path.posix.dirname(uri)}/`)
+  );
+
   return [
     burst
       ? `Mod ${mod}: Burst code loaded from ${burst.slice(burstPrefix.length)}`
       : `No Burst code logged for ${mod}.`,
+    ...uiModuleLines,
     describeLoadTime(mod, loadTime, errors.length > 0),
     ...errors.map(line => `Mod ${mod}: ${line}`)
   ];
@@ -492,10 +507,12 @@ function describeLoadTime(mod: string, time: string | undefined, hasFailed: bool
   }
 
   // `ModInfo.Load` returns with no throw on a missed dependency or a lost duplicate, read in the
-  // decompile: the same line and no error, so it claims no clean init.
+  // decompile: the same line and no error, so it claims no clean init. Its time tells neither,
+  // as a skipped load can take as long as a real one.
   return hasFailed
     ? `Mod ${mod}: initialization failed after ${time}ms:`
-    : `Mod ${mod}: Modding.log logs its load, in ${time}ms, and no error.`;
+    : `Mod ${mod}: Modding.log logs its load, in ${time}ms, and no error; ` +
+        `the game logs the same for a mod it skipped on a missing dependency or a duplicate.`;
 }
 
 /**

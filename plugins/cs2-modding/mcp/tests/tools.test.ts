@@ -564,6 +564,50 @@ describe('restart', () => {
       expect(text).toContain(`No Burst code`);
     });
 
+    test(`names the folder of each copy whose UI module was registered`, async () => {
+      bootsToMenu();
+
+      const uiModule = (name: string, uri: string): string =>
+        `Registered UI Module {"m_ModuleId":"x"} from ${name} (UIModuleAsset:0429 $4085 [${uri}])`;
+
+      const { onLaunch } = game;
+
+      game.onLaunch = attempt => {
+        onLaunch(attempt);
+        game.after(10, async () => {
+          await game.log('Modding', uiModule('Other', 'assetdb://user/Mods/Other/Other.mjs'));
+          await game.log(
+            'Modding',
+            uiModule('My Mod', 'assetdb://user/Mods/My%20Mod/My%20Mod.mjs')
+          );
+          await game.log(
+            'Modding',
+            uiModule('My Mod', 'assetdb://paradoxmods/pdx_mods/75804_77/My%20Mod.mjs')
+          );
+          // Each initialization pass logs every UI module again.
+          await game.log(
+            'Modding',
+            uiModule('My Mod', 'assetdb://user/Mods/My%20Mod/My%20Mod.mjs')
+          );
+        });
+      };
+
+      const text = resultText(await restart(context, { mod: 'My Mod' }));
+
+      expect(text.split(`registered from assetdb://user/Mods/My%20Mod/`)).toHaveLength(2);
+      expect(text).toContain(
+        `Mod My Mod: UI module registered from assetdb://paradoxmods/pdx_mods/75804_77/\n`
+      );
+      expect(text).not.toContain('Mods/Other');
+    });
+
+    test(`says nothing of a UI module the log does not hold`, async () => {
+      bootsToMenu();
+      logsMods();
+
+      expect(resultText(await restart(context, { mod: 'MyMod' }))).not.toContain('UI module');
+    });
+
     test(`reports its load, and no other mod's, claiming no clean init`, async () => {
       bootsToMenu();
       logsMods();
@@ -586,7 +630,9 @@ describe('restart', () => {
 
       const text = resultText(await restart(context, { mod: 'MyMod' }));
 
-      expect(text).toContain(`Mod MyMod: Modding.log logs its load, in 66.7ms, and no error.`);
+      expect(text).toContain(
+        `Mod MyMod: Modding.log logs its load, in 66.7ms, and no error; the game logs the same for a mod it skipped on a missing dependency or a duplicate.`
+      );
       expect(text).not.toContain(`initialized`);
       expect(text).not.toContain(`5ms`);
     });
@@ -617,7 +663,9 @@ describe('restart', () => {
       expect(text).toContain(
         `Mod MyMod: Burst code loaded from C:/users/steamuser/Mods/MyMod/MyMod_win_x86_64.dll\n`
       );
-      expect(text).toContain(`Mod MyMod: Modding.log logs its load, in 66.7ms, and no error.`);
+      expect(text).toContain(
+        `Mod MyMod: Modding.log logs its load, in 66.7ms, and no error; the game logs the same for a mod it skipped on a missing dependency or a duplicate.`
+      );
     });
 
     test(`says when the log holds no load of it`, async () => {

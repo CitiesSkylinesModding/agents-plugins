@@ -32575,8 +32575,10 @@ async function describeModLoad(userDataPath, mod, launchTime) {
   const burst = lines.find((line) => line.startsWith(burstPrefix) && path12.posix.basename(line) == burstFile);
   const loadTime = lines.filter((line) => line.startsWith(`Loaded ${mod}, `)).map((line) => / in (?<time>[\d.]+)ms$/u.exec(line)?.groups?.time).find((time3) => time3 != null);
   const errors3 = lines.filter((line) => line.startsWith(`Error initializing mod ${mod}, `));
+  const uiModuleLines = new Set(lines.filter((line) => line.startsWith(`Registered UI Module `)).filter((line) => line.includes(` from ${mod} (UIModuleAsset:`)).map((line) => /\[(?<uri>assetdb:\/\/[^\]]+)\]\)$/u.exec(line)?.groups?.uri).filter((uri) => uri != null).map((uri) => `Mod ${mod}: UI module registered from ${path12.posix.dirname(uri)}/`));
   return [
     burst ? `Mod ${mod}: Burst code loaded from ${burst.slice(burstPrefix.length)}` : `No Burst code logged for ${mod}.`,
+    ...uiModuleLines,
     describeLoadTime(mod, loadTime, errors3.length > 0),
     ...errors3.map((line) => `Mod ${mod}: ${line}`)
   ];
@@ -32585,7 +32587,7 @@ function describeLoadTime(mod, time3, hasFailed) {
   if (time3 == undefined) {
     return `Mod ${mod}: Modding.log logs no load of it since the launch.`;
   }
-  return hasFailed ? `Mod ${mod}: initialization failed after ${time3}ms:` : `Mod ${mod}: Modding.log logs its load, in ${time3}ms, and no error.`;
+  return hasFailed ? `Mod ${mod}: initialization failed after ${time3}ms:` : `Mod ${mod}: Modding.log logs its load, in ${time3}ms, and no error; ` + `the game logs the same for a mod it skipped on a missing dependency or a duplicate.`;
 }
 async function requireLogFile(basePath, name, hasFile) {
   const files = await listLogFiles(basePath);
