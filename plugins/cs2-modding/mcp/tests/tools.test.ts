@@ -278,6 +278,86 @@ describe('stop', () => {
     expect(resultText(result)).toContain('4200');
   });
 
+  describe('the settings files', () => {
+    const saved = `{ "graphics": "${'high '.repeat(400)}" }`;
+    const settingsPath = (): string => path.join(game.userDataPath, 'Settings.coc');
+    const modSettingsPath = (): string =>
+      path.join(game.userDataPath, 'ModsSettings', 'SomeMod', 'SomeMod.coc');
+
+    beforeEach(async () => {
+      await mkdir(path.dirname(modSettingsPath()), { recursive: true });
+      await writeFile(settingsPath(), saved);
+      await writeFile(modSettingsPath(), saved);
+    });
+
+    test(`are put back when a kill cuts their save short`, async () => {
+      await game.start();
+
+      game.onClose = () => {
+        game.after(30, async () => {
+          await writeFile(settingsPath(), saved.slice(0, 1024));
+          await writeFile(modSettingsPath(), '');
+        });
+      };
+
+      const text = resultText(await stop(context));
+
+      expect(text).toContain('forced');
+      expect(text).toContain('Put back 2 of the settings files');
+      expect(await readFile(settingsPath(), 'utf8')).toBe(saved);
+      expect(await readFile(modSettingsPath(), 'utf8')).toBe(saved);
+    });
+
+    test(`keep what a clean close wrote`, async () => {
+      await runningGame();
+
+      game.onClose = () => {
+        game.after(14, async () => {
+          await writeFile(settingsPath(), `{ "graphics": "low" }`);
+          await game.writeCleanShutdown();
+          game.exit();
+        });
+      };
+
+      const text = resultText(await stop(context));
+
+      expect(text).not.toContain('Put back');
+      expect(await readFile(settingsPath(), 'utf8')).toBe(`{ "graphics": "low" }`);
+    });
+
+    test(`keep a save that only grew past what the stop found mid-write`, async () => {
+      await writeFile(settingsPath(), saved.slice(0, 1024));
+      await game.start();
+
+      game.onClose = () => {
+        game.after(10, () => writeFile(settingsPath(), saved));
+      };
+
+      const text = resultText(await stop(context));
+
+      expect(text).toContain('forced');
+      expect(text).not.toContain('Put back');
+      expect(await readFile(settingsPath(), 'utf8')).toBe(saved);
+    });
+
+    test(`keep what the game saved before its reaper outlived the bound`, async () => {
+      await game.start();
+
+      game.onClose = () => {
+        game.after(14, async () => {
+          await writeFile(settingsPath(), `{ "graphics": "low" }`);
+          await game.writeCleanShutdown();
+          game.exit([4200]);
+        });
+      };
+
+      const text = resultText(await stop(context));
+
+      expect(text).toContain('forced');
+      expect(await readFile(settingsPath(), 'utf8')).toBe(`{ "graphics": "low" }`);
+    });
+  });
+
   test(`reports where to look when the user data folder is missing`, async () => {
     const result = await stop({ ...context, userDataPath: `${game.userDataPath}/nowhere` });
 

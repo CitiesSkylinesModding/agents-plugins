@@ -588,9 +588,15 @@ function describeStop(outcome: StopOutcome): string {
         `The game did not exit in time and was forced to end after ${outcome.seconds} s: its ` +
         `shutdown may not have finished, and its settings may be unsaved.`;
 
+      const restored =
+        outcome.restoredSettings == 0
+          ? forced
+          : `${forced}\nPut back ${outcome.restoredSettings} of the settings files to their ` +
+            `state before the stop: the kill may have cut them short.`;
+
       return outcome.closeFailure == null
-        ? forced
-        : `${forced}\nThe close request never left: ${outcome.closeFailure}\nWith the unity ` +
+        ? restored
+        : `${restored}\nThe close request never left: ${outcome.closeFailure}\nWith the unity ` +
             `plugin installed, quit from its eval first, UnityEngine.Application.Quit(), then ` +
             `detach and stop.`;
     }

@@ -1,7 +1,7 @@
 // The steps a tool strings together: stopping the game, launching it, and waiting on its logs.
 
 import { createReadStream } from 'node:fs';
-import { access, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { text } from 'node:stream/consumers';
 import { errorMessage, type GameHost, isMissing } from './game-host';
@@ -149,7 +149,8 @@ export interface ToolContext {
  * How a `stopGame` went.
  * `closed` is a game that ended within the bound.
  * `isClean` says whether its logs show its own shutdown, and `logFailure` why they could not say.
- * `forced` carries why the close request never left, when it did not.
+ * `forced` carries why the close request never left, when it did not, and how many settings files
+ * it put back.
  */
 export type StopOutcome =
   | { readonly kind: 'notRunning' }
@@ -159,7 +160,12 @@ export type StopOutcome =
       readonly isClean: boolean;
       readonly logFailure?: string;
     }
-  | { readonly kind: 'forced'; readonly seconds: number; readonly closeFailure?: string };
+  | {
+      readonly kind: 'forced';
+      readonly seconds: number;
+      readonly restoredSettings: number;
+      readonly closeFailure?: string;
+    };
 
 /**
  * Fails with what to set when the user data folder is not there.
@@ -189,6 +195,8 @@ export async function stopGame(context: ToolContext): Promise<StopOutcome> {
   }
 
   // Only the reaper left: the game is already on its way out.
+  const settings =
+    game.length > 0 ? await snapshotSettings(userDataPath) : new Map<string, Buffer>();
   const closeFailure = game.length > 0 ? await host.askToEnd() : undefined;
 
   // The whole bound whatever the request did: the agent may have quit the game from the eval, and
@@ -203,11 +211,15 @@ export async function stopGame(context: ToolContext): Promise<StopOutcome> {
     };
   }
 
+  // A game gone by itself, its reaper alone outliving the bound, finished its save.
+  const { game: left } = await host.findPids();
+
   await forceGameEnd(host);
 
   return {
     kind: 'forced',
     seconds: secondsSince(host, start),
+    restoredSettings: left.length > 0 ? await restoreSettings(settings) : 0,
     ...(closeFailure == null ? {} : { closeFailure })
   };
 }
@@ -445,6 +457,59 @@ function waitForSceneFlow(
     },
     wait.seconds
   );
+}
+
+/**
+ * The settings files' bytes by path: the game writes every one at quit, so a kill mid-write cuts
+ * them short, and the game then falls back to its defaults.
+ * A file it cannot read, as on Windows while the game writes it, is left out.
+ */
+async function snapshotSettings(userDataPath: string): Promise<Map<string, Buffer>> {
+  const modsSettingsPath = path.join(userDataPath, 'ModsSettings');
+  const [rootNames, modsNames] = await Promise.all([
+    readdir(userDataPath).catch((): string[] => []),
+    readdir(modsSettingsPath, { recursive: true }).catch((): string[] => [])
+  ]);
+  const paths = [
+    ...rootNames.filter(name => name.endsWith('.coc')).map(name => path.join(userDataPath, name)),
+    ...modsNames.map(name => path.join(modsSettingsPath, name))
+  ];
+  const snapshot = new Map<string, Buffer>();
+
+  for (const filePath of paths) {
+    // A folder fails the read too.
+    const bytes = await readFile(filePath).catch((): undefined => undefined);
+
+    if (bytes != null) {
+      snapshot.set(filePath, bytes);
+    }
+  }
+
+  return snapshot;
+}
+
+/**
+ * Writes back each snapshotted file the kill may have cut short, and returns how many it wrote.
+ * The game empties a file and holds every one open until its whole save ends, so a file still
+ * starting with its snapshot only grew: a snapshot taken mid-save is the start of the save.
+ * [symbol: Colossal.IO.AssetDatabase.Internal.SaveSettingsHelper]
+ */
+async function restoreSettings(snapshot: ReadonlyMap<string, Buffer>): Promise<number> {
+  let restored = 0;
+
+  for (const [filePath, bytes] of snapshot) {
+    const current = await readFile(filePath).catch((): undefined => undefined);
+
+    if (current?.subarray(0, bytes.length).equals(bytes)) {
+      continue;
+    }
+
+    await mkdir(path.dirname(filePath), { recursive: true });
+    await writeFile(filePath, bytes);
+    restored++;
+  }
+
+  return restored;
 }
 
 /**

@@ -30353,7 +30353,7 @@ function wineEnvironment(prefix) {
 
 // src/cycle.ts
 import { createReadStream as createReadStream2 } from "node:fs";
-import { access, readFile as readFile4, rm as rm2, stat as stat2, writeFile as writeFile2 } from "node:fs/promises";
+import { access, mkdir as mkdir2, readdir as readdir2, readFile as readFile4, rm as rm2, stat as stat2, writeFile as writeFile2 } from "node:fs/promises";
 import path6 from "node:path";
 import { text } from "node:stream/consumers";
 
@@ -31173,6 +31173,7 @@ async function stopGame(context) {
   if (game.length == 0 && reapers.length == 0) {
     return { kind: "notRunning" };
   }
+  const settings = game.length > 0 ? await snapshotSettings(userDataPath) : new Map;
   const closeFailure = game.length > 0 ? await host.askToEnd() : undefined;
   const remaining = STOP_BOUND_SECONDS - secondsSince(host, start);
   if (await waitUntil(host, () => isStopped(host), remaining)) {
@@ -31182,10 +31183,12 @@ async function stopGame(context) {
       ...await readShutdown(userDataPath)
     };
   }
+  const { game: left } = await host.findPids();
   await forceGameEnd(host);
   return {
     kind: "forced",
     seconds: secondsSince(host, start),
+    restoredSettings: left.length > 0 ? await restoreSettings(settings) : 0,
     ...closeFailure == null ? {} : { closeFailure }
   };
 }
@@ -31304,6 +31307,42 @@ function waitForSceneFlow(context, wait) {
     }
     return isDone;
   }, wait.seconds);
+}
+async function snapshotSettings(userDataPath) {
+  const modsSettingsPath = path6.join(userDataPath, "ModsSettings");
+  const [rootNames, modsNames] = await Promise.all([
+    readdir2(userDataPath).catch(() => []),
+    readdir2(modsSettingsPath, { recursive: true }).catch(() => [])
+  ]);
+  const paths = [
+    ...rootNames.filter((name) => name.endsWith(".coc")).map((name) => path6.join(userDataPath, name)),
+    ...modsNames.map((name) => path6.join(modsSettingsPath, name))
+  ];
+  const snapshot = new Map;
+  for (const filePath of paths) {
+    const bytes = await readFile4(filePath).catch(() => {
+      return;
+    });
+    if (bytes != null) {
+      snapshot.set(filePath, bytes);
+    }
+  }
+  return snapshot;
+}
+async function restoreSettings(snapshot) {
+  let restored = 0;
+  for (const [filePath, bytes] of snapshot) {
+    const current = await readFile4(filePath).catch(() => {
+      return;
+    });
+    if (current?.subarray(0, bytes.length).equals(bytes)) {
+      continue;
+    }
+    await mkdir2(path6.dirname(filePath), { recursive: true });
+    await writeFile2(filePath, bytes);
+    restored++;
+  }
+  return restored;
 }
 async function isStopped(host) {
   const { game, reapers } = await host.findPids();
@@ -31512,11 +31551,11 @@ async function readDebuggerPort(userDataPath) {
 }
 
 // src/scenario-run.ts
-import { readdir as readdir3, stat as stat5 } from "node:fs/promises";
+import { readdir as readdir4, stat as stat5 } from "node:fs/promises";
 import path9 from "node:path";
 
 // src/crash-reports.ts
-import { open, readdir as readdir2, stat as stat4 } from "node:fs/promises";
+import { open, readdir as readdir3, stat as stat4 } from "node:fs/promises";
 import path8 from "node:path";
 var EXCEPTION_NAMES = new Map([
   ["c0000005", `access violation`],
@@ -31577,7 +31616,7 @@ async function readNewReports({
   };
 }
 async function listEntries(folderPath) {
-  const names = await readdir2(folderPath).catch(() => []);
+  const names = await readdir3(folderPath).catch(() => []);
   return names.map((name) => path8.join(folderPath, name));
 }
 async function readNewTime(entryPath, after) {
@@ -31917,7 +31956,7 @@ var limits = {
   runSeconds: SCENARIO_RUN_SECONDS
 };
 async function readStaleBuild({ localModsPath }, { mod, sources }) {
-  const names = await readdir3(sources, { recursive: true }).catch((error51) => {
+  const names = await readdir4(sources, { recursive: true }).catch((error51) => {
     throw new Error(`Cannot read the sources at ${sources}: ${errorMessage(error51)}`, {
       cause: error51
     });
@@ -32104,7 +32143,7 @@ import { rm as rm4 } from "node:fs/promises";
 import path12 from "node:path";
 
 // src/asset-guid.ts
-import { access as access2, open as open2, readdir as readdir4 } from "node:fs/promises";
+import { access as access2, open as open2, readdir as readdir5 } from "node:fs/promises";
 import path10 from "node:path";
 async function readAssetGuid(userDataPath, folder, name, type) {
   const archivePath = await findArchive(path10.join(userDataPath, folder), name);
@@ -32124,7 +32163,7 @@ function isAssetGuid(text2) {
   return /^[\da-f]{32}$/u.test(text2);
 }
 async function findArchive(root, name) {
-  const users = await readdir4(root).catch(() => []);
+  const users = await readdir5(root).catch(() => []);
   for (const user of users) {
     const candidate = path10.join(root, user, `${name}.cok`);
     const isFound = await access2(candidate).then(() => true, () => false);
@@ -32181,15 +32220,15 @@ async function readRange(archive, size, start, end) {
 }
 
 // src/evidence.ts
-import { access as access3, copyFile, cp, mkdir as mkdir2, mkdtemp, readdir as readdir5, rename as rename2, rm as rm3, stat as stat6 } from "node:fs/promises";
+import { access as access3, copyFile, cp, mkdir as mkdir3, mkdtemp, readdir as readdir6, rename as rename2, rm as rm3, stat as stat6 } from "node:fs/promises";
 import path11 from "node:path";
 var PREVIOUS_RUN_FOLDER = "previous-run";
 async function keepPreviousRun(userDataPath, signal) {
   const folderPath = toolFolderPath(userDataPath);
   const copyPath = path11.join(folderPath, PREVIOUS_RUN_FOLDER);
   const nextPrefix = `${PREVIOUS_RUN_FOLDER}.next-`;
-  await mkdir2(folderPath, { recursive: true });
-  const leftovers = await readdir5(folderPath);
+  await mkdir3(folderPath, { recursive: true });
+  const leftovers = await readdir6(folderPath);
   signal.throwIfAborted();
   await Promise.allSettled(leftovers.filter((name) => name.startsWith(nextPrefix)).map((name) => rm3(path11.join(folderPath, name), { recursive: true, force: true })));
   const nextPath = await mkdtemp(path11.join(folderPath, nextPrefix));
@@ -32221,9 +32260,9 @@ async function copyCrashReports(userDataPath, nextPath) {
     return;
   }
   const reportsPath = crashReportsPath(userDataPath);
-  const reports = await readdir5(reportsPath).catch(() => []);
+  const reports = await readdir6(reportsPath).catch(() => []);
   const copiedPath = path11.join(nextPath, "crashpad", "reports");
-  await mkdir2(copiedPath, { recursive: true });
+  await mkdir3(copiedPath, { recursive: true });
   for (const report of reports) {
     const source = path11.join(reportsPath, report);
     try {
@@ -32641,7 +32680,9 @@ Its settings may be unsaved.`;
     }
     case "forced": {
       const forced = `The game did not exit in time and was forced to end after ${outcome.seconds} s: its ` + `shutdown may not have finished, and its settings may be unsaved.`;
-      return outcome.closeFailure == null ? forced : `${forced}
+      const restored = outcome.restoredSettings == 0 ? forced : `${forced}
+Put back ${outcome.restoredSettings} of the settings files to their ` + `state before the stop: the kill may have cut them short.`;
+      return outcome.closeFailure == null ? restored : `${restored}
 The close request never left: ${outcome.closeFailure}
 With the unity ` + `plugin installed, quit from its eval first, UnityEngine.Application.Quit(), then ` + `detach and stop.`;
     }
