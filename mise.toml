@@ -221,13 +221,6 @@ raw = true
 # Excludes the vendored tree and generated obj/. No --no-build: cleanups need semantics.
 run = "dotnet jb cleanupcode agents-plugins.slnx --profile=\"AutoCleanup\" --settings=\"agents-plugins.sln.DotSettings\" --exclude=\"plugins/unity-devtools/vendor/**;plugins/unity-devtools/sdb/obj/**\""
 
-# PUBLISH TASKS
-# =============
-
-[tasks."publish:discord"]
-description = "Have Claude write the Discord announcement for the latest release batch (append a tag to pick an older one)."
-run = "bun scripts/discord-release-notes.ts"
-
 # RUN TASKS
 # =========
 
