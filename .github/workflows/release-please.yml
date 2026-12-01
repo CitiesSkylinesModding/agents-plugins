@@ -1,6 +1,7 @@
 # Maintains a rolling release PR that bumps versions and changelogs from Conventional Commits.
-# Merging that PR tags and creates the GitHub Releases. Release-please acts as a GitHub App rather
-# than as GITHUB_TOKEN, since GitHub holds the CI runs of a PR the GITHUB_TOKEN opened for approval.
+# Merging that PR tags and creates the GitHub Releases as drafts, which the notes job publishes.
+# Release-please acts as a GitHub App rather than as GITHUB_TOKEN, since GitHub holds the CI runs
+# of a PR the GITHUB_TOKEN opened for approval.
 # A release of an mcp then publishes it, to npm or NuGet, through trusted publishing (OIDC): both
 # registries trust this workflow file by name, so renaming it breaks publishing.
 # A manual run publishes the given tag, to retry or backfill a release its registry never got.
@@ -23,6 +24,8 @@ jobs:
     outputs:
       gameface-mcp-released: ${{ steps.release.outputs['plugins/coherent-gameface/mcp--release_created'] }}
       unity-mcp-released: ${{ steps.release.outputs['plugins/unity-devtools/mcp--release_created'] }}
+      releases_created: ${{ steps.release.outputs.releases_created }}
+      released: ${{ steps.released.outputs.packages }}
     steps:
       - uses: actions/create-github-app-token@v3
         id: app-token
@@ -35,6 +38,105 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+      # Pairs each released path with its tag, for the notes job's matrix. A failure here must not
+      # hold the npm and NuGet publish jobs, which need this job to succeed.
+      - name: List the released packages
+        id: released
+        if: steps.release.outputs.releases_created == 'true'
+        continue-on-error: true
+        env:
+          OUTPUTS: ${{ toJSON(steps.release.outputs) }}
+        run: |
+          packages=$(jq -c '. as $o | .paths_released | fromjson
+            | map({path: ., tag: $o[. + "--tag_name"]})' <<< "$OUTPUTS")
+
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
+
+  # Rewrites each released package's draft with communique, scoped to the package's folder and
+  # its previous tag, folds release-please's notes below, and publishes the draft. A package with
+  # no change in its folder, or a failed run, keeps release-please's notes alone. Publishing to
+  # npm and NuGet never waits on it.
+  notes:
+    needs: release-please
+    if: needs.release-please.outputs.releases_created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    strategy:
+      # One run at a time keeps clear of OpenAI's rate limits.
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.release-please.outputs.released) }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ matrix.tag }}
+      PACKAGE_PATH: ${{ matrix.path }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: jdx/mise-action@v4
+        with:
+          install: false
+
+      - name: Save release-please's body
+        run: gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/body-before"
+
+      # The release commit always touches the package's changelog and version, so the range stops
+      # at its parent. A linked-versions bump with no change of its own is skipped this way.
+      - name: Check the package changed
+        id: changed
+        run: |
+          component=${TAG%-v*}
+
+          echo "component=$component" >> "$GITHUB_OUTPUT"
+          if prev=$(git describe --tags --abbrev=0 --match "$component-v*" "$TAG^" 2>/dev/null) \
+            && [ -z "$(git rev-list -1 "$prev..$TAG^" -- "$PACKAGE_PATH")" ]; then
+            echo "$TAG has no change in $PACKAGE_PATH since $prev; it keeps release-please's notes."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Write release notes
+        id: communique
+        if: steps.changed.outputs.changed == 'true'
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          COMPONENT: ${{ steps.changed.outputs.component }}
+        run: >-
+          mise x communique@1.9.0 --
+          communique generate "$TAG" --package "$COMPONENT" --github-release
+
+      - name: Keep release-please's notes below communique's, or warn
+        if: always() && steps.changed.outputs.changed == 'true'
+        env:
+          OUTCOME: ${{ steps.communique.outcome }}
+        run: |
+          if [ "$OUTCOME" != success ]; then
+            echo "::warning::communique failed ($OUTCOME); $TAG keeps release-please's notes."
+            exit 0
+          fi
+          gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/body-after"
+          if cmp -s "$RUNNER_TEMP/body-after" "$RUNNER_TEMP/body-before"; then
+            echo "::warning::communique left $TAG unchanged; it keeps release-please's notes."
+          else
+            printf '%s\n\n<details>\n<summary>Full commits list</summary>\n\n%s\n\n</details>\n' \
+              "$(cat "$RUNNER_TEMP/body-after")" "$(cat "$RUNNER_TEMP/body-before")" \
+              > "$RUNNER_TEMP/notes"
+            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes"
+          fi
+
+      - name: Publish the draft
+        if: always()
+        run: gh release edit "$TAG" --draft=false
 
   publish-npm:
     needs: release-please

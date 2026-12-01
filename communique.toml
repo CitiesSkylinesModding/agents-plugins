@@ -1,0 +1,72 @@
+# communique writes the GitHub release notes and title of each package release once
+# release-please has created it (see .github/workflows/release-please.yml). Rewrite a release's
+# notes by hand with `communique generate <tag> --package <component> --github-release`.
+
+context = """
+agents-plugins holds agent plugins for Claude Code and Codex CLI, released one package at a time:
+- coherent-gameface (plugins/coherent-gameface): skills for UIs rendered by Coherent Gameface,
+  shipping the gameface-devtools-mcp server.
+- gameface-devtools-mcp (plugins/coherent-gameface/mcp): the npm MCP server that drives a running
+  Gameface UI over the Chrome DevTools Protocol.
+- unity-devtools (plugins/unity-devtools): skills for Unity Mono games, shipping the
+  unity-devtools-mcp server.
+- unity-devtools-mcp (plugins/unity-devtools/mcp): the NuGet MCP server that drives a running
+  Unity Mono development build over the Mono Soft Debugger protocol.
+- cs2-modding (plugins/cs2-modding): skills for writing Cities: Skylines II code mods, with the
+  cs2-dev MCP server that restarts the game and runs a mod's in-game tests.
+Each release covers one package; its tag names it. A plugin's notes also cover its MCP server.
+Its readers are Cities: Skylines II modders, and other Unity or Gameface developers, who let a
+coding agent work on their mod or game. They want to know what the agent or the tools do
+differently after the upgrade and what they have to do about it.
+"""
+
+system_extra = """
+Write for the package's users, not as a commit log: say what changed in the way they use it.
+Keep the notes short and easy to skim, whatever the release's size: one line per change, saying
+what users notice or must do, and skip the details behind it. A release with one fix needs a
+sentence or two.
+Put breaking changes first, each with what users must do about it.
+Leave out CI, dependency, docs and internal changes that users don't notice.
+Use plain words and state facts. No selling, no superlatives, no hype: never "major",
+"enhanced", "powerful", "seamless", "more effective".
+Keep the title short: name the one or two changes that matter most, not every change.
+Credit no authors and cite no commit hashes; the project has one maintainer.
+Name Cities: Skylines II only in cs2-modding's notes: the other packages serve any Gameface or
+Unity application.
+
+Keep the research cheap; every tool call resends the whole conversation and costs money.
+- You already have the commit list. Start from it and the release pull request's description.
+- Call git_show only on a commit whose message doesn't say what changed for users, and at most
+  once per commit.
+"""
+
+[defaults]
+model = "gpt-6.1-terra"
+emoji = false
+match_style = false
+
+# The tag patterns end in -v so that unity-devtools-v* never matches unity-devtools-mcp-v*.
+[packages.coherent-gameface]
+paths = ["plugins/coherent-gameface"]
+tag_pattern = "coherent-gameface-v*"
+changelog_path = "plugins/coherent-gameface/CHANGELOG.md"
+
+[packages.gameface-devtools-mcp]
+paths = ["plugins/coherent-gameface/mcp"]
+tag_pattern = "gameface-devtools-mcp-v*"
+changelog_path = "plugins/coherent-gameface/mcp/CHANGELOG.md"
+
+[packages.unity-devtools]
+paths = ["plugins/unity-devtools"]
+tag_pattern = "unity-devtools-v*"
+changelog_path = "plugins/unity-devtools/CHANGELOG.md"
+
+[packages.unity-devtools-mcp]
+paths = ["plugins/unity-devtools/mcp"]
+tag_pattern = "unity-devtools-mcp-v*"
+changelog_path = "plugins/unity-devtools/mcp/CHANGELOG.md"
+
+[packages.cs2-modding]
+paths = ["plugins/cs2-modding"]
+tag_pattern = "cs2-modding-v*"
+changelog_path = "plugins/cs2-modding/CHANGELOG.md"
