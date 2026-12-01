@@ -8,7 +8,7 @@ symptoms:
   - 'a feature ships and the marketplace or package description still sells the product without it'
   - 'a claim is corrected and the replacement turns out to be false in its own right'
   - 'a new check never runs in the pre-commit, because its glob omits the file it guards'
-tags: [prose, correction, sweep, carriers, review-gate]
+tags: [prose, correction, sweep, carriers, ca-review]
 updated: 2026-10-30
 ---
 

@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Scanning transcripts for MCP failures
 
-Every failed `gameface`, `unity` or `cs2-dev` call an agent made is evidence of a gap: grammar `eval` lacks, a message that sent the agent the wrong way, a mode a tool is missing. This skill counts the failures no earlier run counted, and lands them through `/roadmap` as hits on the item each one bears on, or as new items.
+Every failed `gameface`, `unity` or `cs2-dev` call an agent made is evidence of a gap: grammar `eval` lacks, a message that sent the agent the wrong way, a mode a tool is missing. This skill counts the failures no earlier run counted, and lands them through `/ca-roadmap` as hits on the item each one bears on, or as new items.
 
 [`scan.ts`](scan.ts) does the mining; its header states the ledger contract. Its state lives in `.scratch/mcp-failures/` and is machine-local, like the transcripts it reads.
 
@@ -36,11 +36,11 @@ Done when every failure sits in exactly one class.
 
 Date-check each gap or absorbable mistake: `git log --since=<earliest failure date> -- plugins/<plugin>`, then the current code. A failure that predates a commit fixing it is no hit; a class the code has since fixed is dropped from the report with the commit that fixed it.
 
-`park` each remaining class through `/roadmap`, its body the count, the date range and the verbatim input and error that evidence it.
+`park` each remaining class through `/ca-roadmap`, its body the count, the date range and the verbatim input and error that evidence it.
 
 ## 4. Drain
 
-Run a bare `/roadmap`: it settles each class as a hit on the item whose fix would have prevented it, matched by subject rather than by message text, its evidence line carrying the count and date range, or proposes it as a new item. Report the environment and agent-logic counts beside it.
+Run a bare `/ca-roadmap`: it settles each class as a hit on the item whose fix would have prevented it, matched by subject rather than by message text, its evidence line carrying the count and date range, or proposes it as a new item. Report the environment and agent-logic counts beside it.
 
 ## 5. Record
 

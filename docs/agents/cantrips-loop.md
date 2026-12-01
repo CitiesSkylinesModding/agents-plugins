@@ -2,16 +2,16 @@
 
 What the storage verbs translate to here, which knowledge stores are enabled, and where the roadmap lives.
 Storage-touching skills read this doc instead of the plugin defaults.
-`/setup-cantrips-loop` wrote it; re-run that skill to change it.
+`/ca-setup-loop` wrote it; re-run that skill to change it.
 
 ## Storage backend
 
 Local markdown under `.scratch/<feature>/`, a kebab-case feature slug per folder. `.scratch/` is already listed in `.gitignore`, so a write there needs no setup.
 
-A spec and its tickets are working material, not a record: they live in `.scratch/` only while the feature is in flight, and the durable outcome lands in code, git history, and the knowledge stores below. Each feature is copied one way to GitHub issues by `/storage`'s script, the local files ruling.
-After publish-spec, and outside Claude Code after any write verb, sync the feature through `/storage` without asking, since its script publishes only in a clone the user marked; a spec opens with a one-line title, a level-one heading on its first line.
-A spec or a ticket delivering roadmap items names them on a `Roadmap items:` line, and publishing a spec marks its items in flight through `/roadmap`.
-Closing a finished feature is the human's act: close it through `/storage`, with `--done` or `--not-planned` where its tickets are not all resolved, and through `/roadmap`, then delete its folder.
+A spec and its tickets are working material, not a record: they live in `.scratch/` only while the feature is in flight, and the durable outcome lands in code, git history, and the knowledge stores below. Each feature is copied one way to GitHub issues by `/ca-storage`'s script, the local files ruling.
+After publish-spec, and outside Claude Code after any write verb, sync the feature through `/ca-storage` without asking, since its script publishes only in a clone the user marked; a spec opens with a one-line title, a level-one heading on its first line.
+A spec or a ticket delivering roadmap items names them on a `Roadmap items:` line, and publishing a spec marks its items in flight through `/ca-roadmap`.
+Closing a finished feature is the human's act: close it through `/ca-storage`, with `--done` or `--not-planned` where its tickets are not all resolved, and through `/ca-roadmap`, then delete its folder.
 
 - Mirror: `CitiesSkylinesModding/agents-plugins`
 - Features: `.scratch/`
@@ -33,7 +33,7 @@ Three invariants hold whatever the backend: an annotation appends without touchi
 
 ## Roadmap
 
-Read and write this repo's roadmap through `/roadmap`.
+Read and write this repo's roadmap through `/ca-roadmap`.
 
 - Backend: `GitHub issues`
 - Tracker: `CitiesSkylinesModding/agents-plugins`

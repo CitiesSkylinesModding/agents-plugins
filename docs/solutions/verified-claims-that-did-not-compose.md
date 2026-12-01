@@ -6,7 +6,7 @@ symptoms:
   - 'a reader-perspective review returns no findings twice, then four the moment it writes code'
   - 'an instruction to cache and an instruction to invalidate that cannot both be obeyed'
   - 'a corrected count breaks again at the next review round'
-tags: [review, verification, prose, agent-facing, review-gate, composition, census]
+tags: [review, verification, prose, agent-facing, ca-review, composition, census]
 updated: 2026-08-11
 ---
 

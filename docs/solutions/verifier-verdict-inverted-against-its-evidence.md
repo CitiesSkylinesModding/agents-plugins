@@ -4,7 +4,7 @@ area: review-pipeline/verifiers
 symptoms:
   - 'verifier returned REFUTED while its quoted evidence proved the candidate'
   - 'verifier returned CONFIRMED while its quoted evidence disproved the candidate'
-tags: [review-gate, verifiers, subagents, verdicts]
+tags: [ca-review, verifiers, subagents, verdicts]
 updated: 2026-08-26
 ---
 

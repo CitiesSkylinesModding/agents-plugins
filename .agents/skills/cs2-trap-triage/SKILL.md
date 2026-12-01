@@ -33,7 +33,7 @@ A candidate passing all six is `admit`.
 ## 3. Port
 
 - `admit`: write the trap from the code you read, never from the issue's wording, under the topic heading of the body whose domain it is, and remove the trap it displaces. A correction rewrites or retires the stated line instead.
-- `reroute`: a tool fault becomes a roadmap item through `/roadmap`; an engine fact goes to the owning plugin's skill by that plugin's `AGENTS.md`.
+- `reroute`: a tool fault becomes a roadmap item through `/ca-roadmap`; an engine fact goes to the owning plugin's skill by that plugin's `AGENTS.md`.
 
 Then verify each line you wrote, read as an agent meeting it cold: every clause holds in the code, the right move works in the running game where the game can show it, and the marker names the type whose code carries the behaviour.
 A line that fails is fixed and verified again, or its port reverted and its candidate rejected.
@@ -48,4 +48,4 @@ Under it, draft the tracker's side and apply it only on the user's yes:
 - One comment per issue, giving each candidate's verdict, the test that decided it and what you found.
 - Every issue closes: by the commit landing the port, which carries `Closes #<n>`, where a candidate of it was admitted, and as not planned otherwise.
 
-End on the next step, for the user to type: `/review-gate --fix` over the working diff, then `/commit`.
+End on the next step, for the user to type: `/ca-review --fix` over the working diff, then `/ca-commit`.
