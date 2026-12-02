@@ -2,7 +2,7 @@
 
 One entry per stable claim the coherent-gameface plugin rests on a probe: what to send, the tool it goes to, the answer expected, and the claim it settles.
 
-**Expected answers are as of Cohtml 2.2.11.3, read off a run of every entry at that version.**
+**Expected answers are as of Cohtml 2.2.12.3, read off a run of every entry at that version.**
 
 A matching answer settles the claim only where a different answer was reachable: before reading one as confirmation, say what the entry would have returned on an engine without the feature, and rewrite any snippet whose two regimes answer alike. A snippet that reports a shape rather than the property in question — node types where identity is the claim, a presence check where behaviour is — passes on both sides and settles neither.
 
@@ -12,8 +12,8 @@ Paths below are relative to `plugins/coherent-gameface/`.
 
 | Send | Tool | Expected | Settles |
 | --- | --- | --- | --- |
-| — | `game_status` | `Browser` carries `Cohtml/2.2.11.3` | the baseline lines; `skills/gameface/references/version-gating.md` "Detect the game's version" |
-| `navigator.userAgent` | `game_eval` | `"Cohtml/2.2.11.3 (Windows; Native) cohtml/2.2.11.3 (Coherent Labs)"`, which `/cohtml\/([\d.]+)/i` parses to the version | the `navigator.userAgent` shape, same section |
+| — | `game_status` | `Browser` carries `Cohtml/2.2.12.3` | the baseline lines; `skills/gameface/references/version-gating.md` "Detect the game's version" |
+| `navigator.userAgent` | `game_eval` | `"Cohtml/2.2.12.3 (Windows; Native) cohtml/2.2.12.3 (Coherent Labs)"`, which `/cohtml\/([\d.]+)/i` parses to the version | the `navigator.userAgent` shape, same section |
 
 ## Selectors
 
@@ -92,6 +92,8 @@ All to `game_eval`.
 | `[typeof CSS, typeof CSS.escape]` | `["function", "undefined"]`: `CSS` is the native Typed OM namespace (`CSS.px`, `CSS.em`…), and an `escape` answering `"function"` counts only once native as in the `postMessage` row | `skills/gameface/SKILL.md` `CSS.escape`; `scripting-data-binding.md` "Also absent on the reference target" |
 | `(() => { const host = document.createElement('div'); host.style.display = 'none'; host.innerHTML = "<i class='a b'></i><i class='a-b'></i>"; document.body.appendChild(host); try { return [host.querySelectorAll("[class~='a']").length, host.querySelectorAll("[class*='a']").length]; } finally { host.remove(); } })()` | `[1, 2]` — `~=` matches whole class tokens, where the substring form also catches `a-b`. `[2, 2]` would mean it degenerated to a substring match | `skills/gameface/SKILL.md` `CSS.escape` (its `[class~='<name>']` fallback); the `[attr~=]` entry of both skills' selector lists |
 | `[typeof [].findLast, typeof structuredClone, typeof Object.groupBy, typeof Array.fromAsync, typeof ''.replaceAll]` | `["undefined", "undefined", "undefined", "undefined", "function"]` — post-9.4 absent, 9.4 present | the V8 ceiling: `version-gating.md` V8 section, `skills/gameface/SKILL.md` |
+| `'scrollTo' in document.createElement('div')` | `false` — element `scrollTo` arrives in 3.2.1 (`window.scrollTo` is older and answers either way) | the 3.2.1 version probe: `version-gating.md` "Detect the game's version" |
+| `(() => { const el = document.createElement('div'); document.body.appendChild(el); const seen = []; el.addEventListener('click', e => seen.push([e.clientX, e.clientY, e.screenX, e.screenY])); try { el.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 11, clientY: 22 })); el.dispatchEvent(new MouseEvent('click', { bubbles: true, screenX: 33, screenY: 44 })); return seen; } finally { el.remove(); } })()` | `[[0, 0, 0, 0], [33, 44, 33, 44]]` — the client pair alone is dropped and the screen pair fills all four; a constructor reading the client pair would answer `[11, 22, …]` first | `scripting-data-binding.md` "Simulating input from JS"; `skills/gameface-driving/SKILL.md` "Keyboard: `game_key` and native-handled keys"; the `MouseEventInit` comments in `mcp/src/tools.ts` `clickFn` and `hoverFn` |
 | `'attachShadow' in Element.prototype` | `true` | Shadow DOM present (1.61+): `version-gating.md` probes, `tooling-workflow.md` Shadow DOM |
 | `(() => { const host = document.createElement('div'); try { return host.attachShadow({ mode: 'open', clonable: true }).clonable; } catch (error) { return String(error); } })()` | `true` — the option is honoured. What a pre-2.2 engine answers is unprobed, so the plugin's `2.2+` gate rests on its own claim rather than on this row | `scripting-data-binding.md` binding over shadow-DOM subtrees |
 | `(() => { const host = document.createElement('div'); host.innerHTML = '<i></i> <i></i>\n<i></i>'; const types = Array.prototype.map.call(host.childNodes, node => node.nodeType).join(','); const gaps = [host.childNodes[1], host.childNodes[3]]; const made = document.createTextNode(' '); return { types, shared: gaps[0] === gaps[1], values: gaps.map(gap => gap && gap.nodeValue), madeIsShared: made === gaps[0] }; })()` | `types` `"1,3,1,3,1"` — whitespace occupies `childNodes` (2.2+), against `"1,1,1"` for the pre-2.2 regime — with `shared` `true`, `values` `[" ", " "]` and `madeIsShared` `false`: parsed gaps are one shared node whose `nodeValue` ignores the source whitespace, while `createTextNode` still makes real ones. `shared` `false` would be the real-node regime. Do not assert a gap's `length` or `data`: the shared node keeps whatever any earlier write left in it, engine-wide | the whitespace-node regime AND the shared-node hazard: `scripting-data-binding.md`, `tooling-workflow.md` Svelte, `version-gating.md` probes and breaking changes |
@@ -144,7 +146,7 @@ One sheet per construct, each holding a control rule plus the construct's rule, 
 
 ## CDP input
 
-The one entry no `game_*` tool can run: it needs a raw WebSocket to `ws://localhost:9444/devtools/page/0`, since the point is what the CDP `Input` domain does when nothing wraps it.
+The one entry no `game_*` tool can run: it needs a raw WebSocket to `ws://localhost:9444/devtools/page/<id>`, the id read off `/json/list` (`0` through 2.2.12.3, a UUID from 2.2.13 and 3.3.1), since the point is what the CDP `Input` domain does when nothing wraps it.
 
 Install a full-viewport overlay through `Runtime.evaluate` on that socket, recording every `mousedown`/`mouseup`/`click`/`keydown`/`input` it sees, then send `Input.dispatchMouseEvent` (`mouseMoved`, `mousePressed`, `mouseReleased`), `Input.dispatchKeyEvent` (`keyDown`, `keyUp`), `Input.insertText` and `Input.dispatchTouchEvent` (`touchStart`, `touchEnd`) at the overlay's centre, with `touchstart`/`touchend` among the recorded types, and read the record back.
 
