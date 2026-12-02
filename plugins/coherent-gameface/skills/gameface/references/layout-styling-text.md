@@ -50,7 +50,7 @@ Notable property limits (the current tables have the full lists):
 (VOLATILE: the version gates in the list above, `space-evenly` and flex `gap` among them, and whether the margin workaround is still needed — the feature changelog at `changelog/feature/` and the LTS changelog at `changelog/lts/`, against the `gameface` skill's baseline line.)
 
 Layout-bug workarounds, undocumented and observed on the reference target at Cohtml 1.64.0.7.
-The `width`/`height` animation still reproduces at 2.2.11.3; the rest went unmeasured there, so try each before believing it on a 2.2 engine.
+The `width`/`height` animation still reproduces at 2.2.12.3; the rest went unmeasured there, so try each before believing it on a 2.2 engine.
 (VOLATILE: whether each still reproduces — the layout fixes in the feature changelog at `changelog/feature/` and the LTS changelog at `changelog/lts/`, and a reproduction on the running target measured a frame after it is built, as the next section describes.)
 
 - Animating `width`/`height` from 0 to `auto` fails: transition `max-width`/`max-height` instead.

@@ -3,11 +3,12 @@
 The docs describe the latest Gameface only; a game's embedded Cohtml moves only when the game updates, so it sits behind them.
 Gate every feature claim through this file, then probe the running game when one is connected.
 
-<!-- timeline-ceiling: 3.2.1 -->
+<!-- timeline-ceiling: 3.3.1 -->
+<!-- lts-ceiling: 2.2.13 -->
 
-The timeline below is immutable history, current through **Gameface 3.2.1 (October 2026)** and the 3.1.4.5 patch (November 2026), and on the 2.2 LTS line through 2.2.12.3 (November 2026).
+The timeline below is immutable history, current through **Gameface 3.3.1 (November 2026)**, and on the 2.2 LTS line through 2.2.13 (November 2026).
 For claims about anything newer, fetch the live changelog (procedure below).
-Repo-side, `mise skills:check-changelog` diffs this ceiling against the live changelog.
+Repo-side, `mise skills:check-changelog` diffs each ceiling marker against its live changelog page.
 
 ## Detect the game's version
 
@@ -23,6 +24,7 @@ Repo-side, `mise skills:check-changelog` diffs this ceiling against the live cha
   - whitespace text nodes present in `childNodes`: >= 2.2
   - `box-sizing: content-box` surviving a style round-trip: >= 3.0
   - `justify-content: space-evenly` surviving a style round-trip: >= 3.1.1
+  - `'scrollTo' in document.createElement('div')`: >= 3.2.1
 
   (VOLATILE: these probe-to-version thresholds, and which releases above the target still lack a discriminating probe — the feature changelog at `changelog/feature/`.)
 - `CSS.supports` does not exist (the changelog never mentions it; the `CSS` global is the Typed OM unit factories, `CSS.px(4)` and friends).
@@ -92,7 +94,7 @@ Dates are release dates.
 - **1.39.0** (Apr 2023): `animationiteration`/`animationcancel`/`transitionrun`/ `transitioncancel`.
 - **1.40.0** (May 2023): base64 data-URI images.
 
-### 1.42 to 2.2.11 (Jun 2023 to Oct 2026), the reference target's range
+### 1.42 to 2.2.12.3 (Jun 2023 to Nov 2026), the reference target's range
 
 (VOLATILE: this range's upper bound, and the baseline note under its last release — the `gameface` skill's baseline line.)
 
@@ -133,21 +135,23 @@ An LTS row gates a 2.2-line game only; a 3.x game takes the same change from the
 - **2.2.7** (Jun 2026, LTS), backported from 3.0.2: numeric comparisons in custom media features, repeated expressions, model getters and side-effecting expressions evaluated once per synchronization, single-flex-child height and `:after` layout fixes.
 - **2.2.9** (Aug 2026, LTS): the `border` shorthand without a width parses.
 - **2.2.11** (Oct 2026, LTS): an appended `<link>`'s `load`/`error` events no longer fire in the same JS call stack (backported from 3.1.3).
+- **2.2.12** (Oct 2026, LTS): crash fixes; slotted Shadow DOM content survives an ancestor's `display: none` round trip.
+- **2.2.12.3** (Nov 2026, LTS): V8 security fixes (CVE-2022-4147, `Map` hardening), the changelog recording no V8 bump.
   **The reference target's baseline release; the `gameface` skill's baseline line states the exact version it ships.**
 
 ### Above the reference target (absent from it unless a row names its 2.2-line backport)
 
 (VOLATILE: where the target's version now falls in this list — the `gameface` skill's baseline line, against the feature changelog at `changelog/feature/` and the LTS changelog at `changelog/lts/`.)
 
-- **2.2.12** (Oct 2026, LTS): crash fixes; slotted Shadow DOM content survives an ancestor's `display: none` round trip.
-- **2.2.12.3** (Nov 2026, LTS): V8 security fixes (CVE-2022-4147, `Map` hardening).
+- **2.2.13** (Nov 2026, LTS), backported from 3.3.1: the PC inspector bound to 127.0.0.1 with `Host`/`Origin` header validation and UUID target ids, the 512-level DOM depth cap, `engine.*` handlers protected against foreign receivers, text measurement and RTL wrapping fixes.
 - **3.0.0** (Apr 2026): **`box-sizing: content-box`** (before 3.0 everything is effectively border-box), auto margins in flex, web-standard flex mode, dynamic SDF text, compatibility-flags system.
 - **3.0.2** (Jun 2026): numeric comparisons in custom media features, data-binding expressions and model getters evaluated once per synchronization (both on the 2.2 line from 2.2.7).
 - **3.1.1** (Jul 2026): `space-evenly` for `justify-content` and `align-content`, full `pointer-events` support, `elementFromPoint`/`elementsFromPoint` also return SVG nodes, shape-based hit testing for SVG, linear rendering pipeline deprecated (gamma with sRGB is now the default, so a game still authored for linear needs migrating).
 - **3.1.3** (Sep 2026): an appended `<link>`'s `load`/`error` events no longer fire in the same JS call stack (on the 2.2 line from 2.2.11); unsupported-CSS logs carry file locations in Debug and Development builds.
 - **3.1.4** (Oct 2026): `load` event order between the document and `<link>` elements fixed.
-- **3.2.1** (Oct 2026): `var()` fallback values, `color-mix()` in sRGB, `round()`/`min()`/`max()`/`clamp()`, `hsl()`/`hsla()` colors, the CSS `contain` property (already parses at 2.2.11.3, its effect unverified), smooth scrolling (`element.scrollTo`, `scroll-behavior`), `filter` on SVG elements, `coh-layer` persistent layers, `:host` inside complex selectors, optional extra arguments to `setTimeout`/`setInterval`, `em` inside `calc()` resolving against the element's own font size, a 2px user-agent `border-width` on `<textarea>`, `<input>` and `<button>`.
-- **3.1.4.5** (Nov 2026): V8 security fixes (CVE-2022-4147, `Map` hardening); the changelog records no V8 bump.
+- **3.2.1** (Oct 2026): `var()` fallback values, `color-mix()` in sRGB, `round()`/`min()`/`max()`/`clamp()`, `hsl()`/`hsla()` colors, the CSS `contain` property (already parses at 2.2.12.3, its effect unverified), smooth scrolling (`element.scrollTo`, `scroll-behavior`), `filter` on SVG elements, `coh-layer` persistent layers, `:host` inside complex selectors, optional extra arguments to `setTimeout`/`setInterval`, `em` inside `calc()` resolving against the element's own font size, a 2px user-agent `border-width` on `<textarea>`, `<input>` and `<button>`.
+- **3.1.4.5** (Nov 2026): V8 security fixes (CVE-2022-4147, `Map` hardening; on the 2.2 line from 2.2.12.3); the changelog records no V8 bump.
+- **3.3.1** (Nov 2026): binding of arbitrary-precision integers, with `ViewSettings::SupportValueTypeBigInt` choosing whether native code receives a BigInt as `VT_BigInt` or `VT_Object`; `em` inside custom expressions recalculates when the font size changes; layout recalculates on a resize that changes nothing else; V8 security fixes, with no V8 bump (on the 2.2 line from 2.2.12.3); and, on the 2.2 line from 2.2.13: DOM tree depth capped at 512 levels, text measurement at constrained widths and unidirectional RTL wrapping fixed, native `engine.*` handlers protected against foreign receivers through `call`/`apply`, the PC inspector bound to 127.0.0.1 with `Host` and WebSocket `Origin` header validation and UUID target ids instead of sequential ones.
 
 ## Never existed (as of the ceiling above)
 
@@ -158,7 +162,7 @@ Present since before 1.0 and safe at any version: `MutationObserver`, `XMLHttpRe
 
 ## V8 (the JS language ceiling)
 
-V8 9.4 since Cohtml 1.26 (Apr 2022); the changelog records no later bump through 3.2.1.
+V8 9.4 since Cohtml 1.26 (Apr 2022); the changelog records no later bump through 3.3.1.
 V8 9.4 is roughly ES2021: optional chaining, nullish coalescing, `WeakRef`, `Promise.any`, logical assignment, `String.replaceAll`, and `Array.at` all work.
 Newer than 9.4 and therefore missing: `Array.findLast`, `structuredClone`, `Object.groupBy`, `Array.fromAsync`.
 Console platforms historically ran other VMs; V8 runs everywhere since 1.44.
@@ -178,10 +182,11 @@ Console platforms historically ran other VMs; V8 runs everywhere since 1.44.
 - **3.0.2** (2.2.7 on the 2.2 line): complex data-binding expressions with side effects, and the model getters they call, run once per synchronization, where code could rely on one run per use.
 - **3.1.3** (2.2.11 on the 2.2 line): an appended `<link>`'s `load` and `error` events fire asynchronously, where code could rely on them firing during `appendChild`.
 - **3.2.1**: `em` inside `calc()` resolves against the element's own font size outside `font-size`; `<textarea>`, `<input>` and `<button>` get a 2px user-agent `border-width`.
+- **3.3.1** (2.2.13 on the 2.2 line): the PC inspector listens on 127.0.0.1 only and checks `Host` and WebSocket `Origin` headers; its targets carry UUIDs instead of sequential ids, so a client resolves its target from `/json/list` rather than assuming `page/0`.
 
 ## Worked example: the reference target
 
 The reference target embeds the version the `gameface` skill's baseline line states (confirm with `game_status`).
-Everything at or below that version applies: Shadow DOM (1.61), `addEventListener` options (1.63), CSS Typed OM (1.51), `ResizeObserver` (1.47), `<template>` (1.43), proper `position: fixed` (1.56), CDP screenshots (1.50), inline `<script type="module">` bodies (1.65), WebP and `::part`/`exportparts` (1.67), flex `gap` (2.2), the `aspect-ratio` property (2.2), `@starting-style` and discrete transitions (2.2), whitespace nodes in `childNodes` (2.2), numeric comparisons in custom media features (2.2.7), and asynchronous `load`/`error` events on an appended `<link>` (2.2.11).
+Everything at or below that version applies: Shadow DOM (1.61), `addEventListener` options (1.63), CSS Typed OM (1.51), `ResizeObserver` (1.47), `<template>` (1.43), proper `position: fixed` (1.56), CDP screenshots (1.50), inline `<script type="module">` bodies (1.65), WebP and `::part`/`exportparts` (1.67), flex `gap` (2.2), the `aspect-ratio` property (2.2), `@starting-style` and discrete transitions (2.2), whitespace nodes in `childNodes` (2.2), numeric comparisons in custom media features (2.2.7), asynchronous `load`/`error` events on an appended `<link>` (2.2.11), and slotted content surviving an ancestor's `display: none` round trip (2.2.12).
 Absent, so design around them: `box-sizing: content-box` (3.0), flex auto margins (3.0), and `space-evenly` for `justify-content`/`align-content` (3.1.1).
 (VOLATILE: which features sit in the present list and which in the absent one — the `gameface` skill's baseline line, against the feature changelog at `changelog/feature/` and the LTS changelog at `changelog/lts/`.)

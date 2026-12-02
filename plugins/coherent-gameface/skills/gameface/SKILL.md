@@ -12,7 +12,7 @@ Gameface implements a deliberate subset of HTML5/CSS3 chosen for game-UI perform
 (The older Coherent UI product was Chromium-based; search results about it do not describe Gameface.)
 This skill is written against docs v3.0.3.1, with Cities: Skylines II (CS2) as the reference target and worked example throughout.
 
-Verified against Cohtml 2.2.11.3.
+Verified against Cohtml 2.2.12.3.
 A `VOLATILE:` marker labels a claim the engine version moves, naming what moves and where to re-check it: the claim held on the reference target at the version above.
 
 ## The map and the territory
