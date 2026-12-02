@@ -1,7 +1,9 @@
+min_version = { soft = "2026.12.1" }
+
 [tools]
-bun = "1.3"
+bun = "1.4"
 dotnet = "10.0"
-node = "24.4"
+node = "26.14"
 
 [env]
 _.path = ["{{config_root}}/node_modules/.bin"]
@@ -51,17 +53,18 @@ run = [
 ]
 
 # Each program carries its own type environment (the shipped mcp against Node, the rest against Bun)
-# and scope. One tsc run cannot hold them, so each project is checked on its own and a new one stays
-# unchecked until it is named here.
+# and scope. One check run cannot hold them, so each project is checked on its own and a new one
+# stays unchecked until it is named here. bun check reports what tsc does, and on a Node project's
+# error it suggests adding "bun" to `types`: ignore that, as Bun's globals must stay unknown there.
 [tasks."check:tsc"]
-description = "Type-checks every TypeScript project with tsc (read-only)."
+description = "Type-checks every TypeScript project with bun check (read-only)."
 raw = true
 run = [
-  "bun --bun tsc --noEmit -p plugins/coherent-gameface/mcp",
-  "bun --bun tsc --noEmit -p plugins/coherent-gameface/mcp/tests",
-  "bun --bun tsc --noEmit -p plugins/cs2-modding/mcp",
-  "bun --bun tsc --noEmit -p plugins/cs2-modding/mcp/tests",
-  "bun --bun tsc --noEmit -p tsconfig.json"
+  "bun check -p plugins/coherent-gameface/mcp",
+  "bun check -p plugins/coherent-gameface/mcp/tests",
+  "bun check -p plugins/cs2-modding/mcp",
+  "bun check -p plugins/cs2-modding/mcp/tests",
+  "bun check -p tsconfig.json"
 ]
 
 [tasks."check:oxfmt"]
@@ -100,14 +103,14 @@ run = [
 ]
 
 [tasks."check:agents:tsc"]
-description = "Type-checks every TypeScript project with tsc, output optimized for AI agents."
+description = "Type-checks every TypeScript project with bun check, output optimized for AI agents."
 raw = true
 run = [
-  "bun --bun tsc --noEmit --pretty false -p plugins/coherent-gameface/mcp",
-  "bun --bun tsc --noEmit --pretty false -p plugins/coherent-gameface/mcp/tests",
-  "bun --bun tsc --noEmit --pretty false -p plugins/cs2-modding/mcp",
-  "bun --bun tsc --noEmit --pretty false -p plugins/cs2-modding/mcp/tests",
-  "bun --bun tsc --noEmit --pretty false -p tsconfig.json"
+  "bun check --no-pretty -p plugins/coherent-gameface/mcp",
+  "bun check --no-pretty -p plugins/coherent-gameface/mcp/tests",
+  "bun check --no-pretty -p plugins/cs2-modding/mcp",
+  "bun check --no-pretty -p plugins/cs2-modding/mcp/tests",
+  "bun check --no-pretty -p tsconfig.json"
 ]
 
 [tasks."check:agents:oxlint"]

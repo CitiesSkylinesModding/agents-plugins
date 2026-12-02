@@ -200,10 +200,9 @@ async function listEntries(folderPath: string): Promise<readonly string[]> {
  */
 async function readNewTime(entryPath: string, after: number): Promise<Date | undefined> {
   // Crashpad prunes its reports on its own.
-  const time = await stat(entryPath).then(
-    ({ mtime }) => mtime.getTime(),
-    () => 0
-  );
+  const time = await stat(entryPath)
+    .then(({ mtime }) => mtime.getTime())
+    .catch(() => 0);
 
   return time > after ? new Date(time) : undefined;
 }
@@ -235,10 +234,9 @@ async function readUnityCrash(
     return undefined;
   }
 
-  const hasLog = await stat(path.join(folderPath, 'Player.log')).then(
-    () => true,
-    () => false
-  );
+  const hasLog = await stat(path.join(folderPath, 'Player.log'))
+    .then(() => true)
+    .catch(() => false);
 
   return hasLog || !isRunning ? { kind: 'unity', time, path: folderPath, hasLog } : undefined;
 }

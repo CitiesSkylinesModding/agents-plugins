@@ -703,11 +703,14 @@ async function waitFor(condition: () => Promise<boolean>): Promise<void> {
   expect(await condition()).toBe(true);
 }
 
-function exists(filePath: string): Promise<boolean> {
-  return access(filePath).then(
-    () => true,
-    () => false
-  );
+async function exists(filePath: string): Promise<boolean> {
+  try {
+    await access(filePath);
+
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function allText({ content }: CallToolResult): string {

@@ -13,14 +13,13 @@
     "// We use mise-en-place to manage tasks. See mise.toml for more info.": ""
   },
   "devDependencies": {
-    "@toverux/blanc-hopital": "^6.0.1",
-    "@types/bun": "^1.3.14",
-    "@types/node": "^24.13.3",
-    "chalk": "^5.6.2",
-    "lefthook": "^2.1.6",
-    "oxfmt": "^0.73.0",
-    "oxlint": "^1.88.0",
-    "oxlint-tsgolint": "^7.0.2004",
+    "@toverux/blanc-hopital": "^7.0.0",
+    "@types/bun": "^1.4.5",
+    "@types/node": "^22.20.7",
+    "lefthook": "^2.2.4",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
+    "oxlint-tsgolint": "^7.0.2009",
     "typescript": "^7.0.2"
   },
   "trustedDependencies": [

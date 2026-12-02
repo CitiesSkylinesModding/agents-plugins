@@ -519,6 +519,4 @@ function ignoreMissing(error: unknown): undefined {
   if (!isMissing(error)) {
     throw error;
   }
-
-  return undefined;
 }

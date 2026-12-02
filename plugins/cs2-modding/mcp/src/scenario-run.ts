@@ -124,10 +124,9 @@ export async function readStaleBuild(
   }
 
   for (const name of names.filter(file => isSourceFile(file))) {
-    const modified = await stat(path.join(sources, name)).then(
-      ({ mtime }) => mtime,
-      (): undefined => undefined
-    );
+    const modified = await stat(path.join(sources, name))
+      .then(({ mtime }) => mtime)
+      .catch((): undefined => undefined);
 
     if (modified && modified > built.mtime) {
       return `Warning: ${name} changed after the deployed build, so this run tested older code.`;

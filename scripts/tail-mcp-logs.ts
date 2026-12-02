@@ -6,7 +6,7 @@ import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import chalk from 'chalk';
+import { styleText } from 'node:util';
 
 // Tails the newest Claude Code MCP log for this project and pretty-prints its .jsonl entries.
 // Claude Code writes one log file per connection under
@@ -23,12 +23,14 @@ const LEVELS = ['error', 'warn', 'info', 'debug'] as const;
 
 type Colorizer = (text: string) => string;
 
+const dim = style('dim');
+
 const LEVEL_COLORS: Readonly<Record<string, Colorizer>> = {
-  error: chalk.redBright,
-  warn: chalk.yellowBright,
-  stderr: chalk.yellowBright,
-  info: chalk.cyanBright,
-  debug: chalk.dim
+  error: style('redBright'),
+  warn: style('yellowBright'),
+  stderr: style('yellowBright'),
+  info: style('cyanBright'),
+  debug: dim
 };
 
 // Claude Code logs the server's whole stderr stream at the "error" level; entries carrying this
@@ -41,7 +43,7 @@ const CONTINUATION_INDENT = 'HH:MM:SS'.length + 1 + LABEL_WIDTH + 1 + SESSION_ID
 const serverName = process.argv[2] ?? 'gameface';
 const logDir = resolveLogDir(serverName);
 
-console.log(chalk.dim(`Tailing MCP logs for "${serverName}" in ${logDir}`));
+console.log(dim(`Tailing MCP logs for "${serverName}" in ${logDir}`));
 
 await tailForever(logDir);
 
@@ -57,7 +59,7 @@ async function tailForever(dir: string): Promise<never> {
       currentFile = newest;
       offset = 0;
 
-      console.log(chalk.dim(`--- ${path.basename(newest)} ---`));
+      console.log(dim(`--- ${path.basename(newest)} ---`));
     }
 
     if (currentFile != undefined) {
@@ -116,18 +118,18 @@ function formatEntry(line: string): string {
   try {
     parsed = JSON.parse(line);
   } catch {
-    return chalk.dim(line);
+    return dim(line);
   }
 
   if (typeof parsed != 'object' || parsed == null) {
-    return chalk.dim(line);
+    return dim(line);
   }
 
   const entry = parsed as Record<string, unknown>;
   const level = LEVELS.find(name => typeof entry[name] == 'string');
 
   if (level == undefined) {
-    return chalk.dim(line);
+    return dim(line);
   }
 
   const rawMessage = entry[level];
@@ -148,13 +150,10 @@ function formatEntry(line: string): string {
       ? entry.sessionId.slice(0, SESSION_ID_WIDTH)
       : ' '.repeat(SESSION_ID_WIDTH);
 
-  const colorize = LEVEL_COLORS[label] ?? chalk.reset;
+  const colorize = LEVEL_COLORS[label] ?? style('reset');
   const indented = message.replaceAll('\n', `\n${' '.repeat(CONTINUATION_INDENT)}`);
 
-  return (
-    `${chalk.dim(time)} ${colorize(label.padEnd(LABEL_WIDTH))} ` +
-    `${chalk.dim(session)} ${indented}`
-  );
+  return `${dim(time)} ${colorize(label.padEnd(LABEL_WIDTH))} ${dim(session)} ${indented}`;
 }
 
 function formatTime(iso: string): string {
@@ -223,3 +222,10 @@ function resolveCacheRoot(): string {
   return path.join(cacheHome, 'claude-cli-nodejs');
 }
 /* oxlint-enable node/no-process-env */
+
+/**
+ * Colors text through node:util's styleText, which drops the styling where stdout takes no color.
+ */
+function style(format: Parameters<typeof styleText>[0]): Colorizer {
+  return text => styleText(format, text);
+}

@@ -194,10 +194,9 @@ async function readSceneFlow(userDataPath: string): Promise<SceneFlowReport> {
     configuration ??= /^Game configuration: (?<value>.+)$/mu.exec(text)?.groups?.value;
   }
 
-  const size = await stat(filePath).then(
-    file => file.size,
-    () => 0
-  );
+  const size = await stat(filePath)
+    .then(file => file.size)
+    .catch(() => 0);
 
   await readEntries(
     { filePath, start: 0, end: size, parser: createLogParser(), isSettled: true },

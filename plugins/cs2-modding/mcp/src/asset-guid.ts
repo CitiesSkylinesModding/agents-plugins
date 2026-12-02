@@ -46,10 +46,9 @@ async function findArchive(root: string, name: string): Promise<string> {
 
   for (const user of users) {
     const candidate = path.join(root, user, `${name}.cok`);
-    const isFound = await access(candidate).then(
-      () => true,
-      () => false
-    );
+    const isFound = await access(candidate)
+      .then(() => true)
+      .catch(() => false);
 
     if (isFound) {
       return candidate;

@@ -1,48 +1,3 @@
-var __create = Object.create;
-var __getProtoOf = Object.getPrototypeOf;
-var __defProp = Object.defineProperty;
-var __getOwnPropNames = Object.getOwnPropertyNames;
-var __hasOwnProp = Object.prototype.hasOwnProperty;
-function __accessProp(key) {
-  return this[key];
-}
-var __toESMCache_node;
-var __toESMCache_esm;
-var __toESM = (mod, isNodeMode, target) => {
-  var canCache = mod != null && typeof mod === "object";
-  if (canCache) {
-    var cache = isNodeMode ? __toESMCache_node ??= new WeakMap : __toESMCache_esm ??= new WeakMap;
-    var cached = cache.get(mod);
-    if (cached)
-      return cached;
-  }
-  target = mod != null ? __create(__getProtoOf(mod)) : {};
-  const to = isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target;
-  for (let key of __getOwnPropNames(mod))
-    if (!__hasOwnProp.call(to, key))
-      __defProp(to, key, {
-        get: __accessProp.bind(mod, key),
-        enumerable: true
-      });
-  if (canCache)
-    cache.set(mod, to);
-  return to;
-};
-var __commonJS = (cb, mod) => () => (mod || cb((mod = { exports: {} }).exports, mod), mod.exports);
-var __returnValue = (v) => v;
-function __exportSetter(name, newValue) {
-  this[name] = __returnValue.bind(null, newValue);
-}
-var __export = (target, all) => {
-  for (var name in all)
-    __defProp(target, name, {
-      get: all[name],
-      enumerable: true,
-      configurable: true,
-      set: __exportSetter.bind(all, name)
-    });
-};
-
 // src/monitor.ts
 import process4 from "node:process";
 
@@ -413,7 +368,7 @@ async function listEntries(folderPath) {
   return names.map((name) => path4.join(folderPath, name));
 }
 async function readNewTime(entryPath, after) {
-  const time = await stat(entryPath).then(({ mtime }) => mtime.getTime(), () => 0);
+  const time = await stat(entryPath).then(({ mtime }) => mtime.getTime()).catch(() => 0);
   return time > after ? new Date(time) : undefined;
 }
 async function readCrashpadReport(dumpPath, after) {
@@ -431,7 +386,7 @@ async function readUnityCrash(folderPath, after, isRunning) {
   if (!time) {
     return;
   }
-  const hasLog = await stat(path4.join(folderPath, "Player.log")).then(() => true, () => false);
+  const hasLog = await stat(path4.join(folderPath, "Player.log")).then(() => true).catch(() => false);
   return hasLog || !isRunning ? { kind: "unity", time, path: folderPath, hasLog } : undefined;
 }
 async function readDump(filePath) {
@@ -572,12 +527,12 @@ ${line}`;
   return entries.filter((entry) => entry.time >= since);
 }
 function createLogParser() {
-  let open2;
+  let open;
   function push(line) {
     const groups = entryPattern.exec(line.text)?.groups;
     if (groups) {
-      const ended = open2;
-      open2 = {
+      const ended = open;
+      open = {
         line,
         logger: undefined,
         level: groups.level ?? "",
@@ -586,35 +541,35 @@ function createLogParser() {
       };
       return ended && closeEntry(ended);
     }
-    if (line.text && open2) {
-      open2.lines.push(line.text);
+    if (line.text && open) {
+      open.lines.push(line.text);
     }
     return;
   }
   return {
     push,
-    openOffset: () => open2?.line.offset,
-    finish: () => open2 && closeEntry(open2)
+    openOffset: () => open?.line.offset,
+    finish: () => open && closeEntry(open)
   };
 }
 function createPlayerLogParser() {
-  let open2;
+  let open;
   let exception;
   let isConfirmed = false;
   function push(line) {
     const { text } = line;
-    if (open2) {
+    if (open) {
       if (!text) {
         return takeOpen();
       }
-      const ended = open2;
+      const ended = open;
       if (startTagged(line)) {
         return closeEntry(ended);
       }
       if (!nativeFramePattern.test(text)) {
-        open2.lines.push(text);
+        open.lines.push(text);
       }
-      return open2.lines.length < PLAYER_ENTRY_LINES ? undefined : takeOpen();
+      return open.lines.length < PLAYER_ENTRY_LINES ? undefined : takeOpen();
     }
     if (exception) {
       return pushToException(exception, line);
@@ -648,7 +603,7 @@ function createPlayerLogParser() {
     if (!groups) {
       return false;
     }
-    open2 = {
+    open = {
       line,
       logger: groups.logger,
       level: groups.level ?? "",
@@ -669,8 +624,8 @@ function createPlayerLogParser() {
     }
   }
   function takeOpen() {
-    const ended = open2;
-    open2 = undefined;
+    const ended = open;
+    open = undefined;
     return ended && closeEntry(ended);
   }
   function takeException() {
@@ -681,7 +636,7 @@ function createPlayerLogParser() {
   }
   return {
     push,
-    openOffset: () => (open2 ?? exception)?.line.offset,
+    openOffset: () => (open ?? exception)?.line.offset,
     finish: () => takeOpen() ?? takeException()
   };
 }
@@ -1009,7 +964,6 @@ function ignoreMissing(error) {
   if (!isMissing(error)) {
     throw error;
   }
-  return;
 }
 
 // src/hint.ts
@@ -1047,7 +1001,7 @@ async function readNews(context, chooseOffsets) {
   if (!runStart) {
     return;
   }
-  const run2 = runStart.toISOString();
+  const run = runStart.toISOString();
   const cursor = await readCursor(userDataPath);
   const { game } = await host.findPids();
   const isRunning = game.length > 0;
@@ -1058,7 +1012,7 @@ async function readNews(context, chooseOffsets) {
     basePath: userDataPath,
     runStart,
     isRunning,
-    offsets: chooseOffsets(cursor.runStart == run2 ? cursor.offsets : {}, run2),
+    offsets: chooseOffsets(cursor.runStart == run ? cursor.offsets : {}, run),
     mod: cursor.mod,
     signal,
     windowBytes: SCAN_WINDOW_BYTES,
@@ -1067,7 +1021,7 @@ async function readNews(context, chooseOffsets) {
   });
   await markDropped(context, matcher.newlyDropped);
   return {
-    run: run2,
+    run,
     cursor,
     stored,
     newlyDropped: matcher.newlyDropped,
@@ -1098,7 +1052,7 @@ async function announceNews(context, shouldHoldLine) {
   if (!news) {
     return;
   }
-  const { run: run2, cursor, stored, newlyDropped, scan, reports } = news;
+  const { run, cursor, stored, newlyDropped, scan, reports } = news;
   const dropped = [...stored, ...newlyDropped].filter(({ isDropped }) => isDropped);
   const line = [
     ...reports.crashLine ? [reports.crashLine] : [],
@@ -1111,7 +1065,7 @@ async function announceNews(context, shouldHoldLine) {
   await settleIgnores(context, scan, dropped);
   await updateCursor(context, (current) => ({
     ...current,
-    runStart: run2,
+    runStart: run,
     ...reports.lastRead ? { lastReport: reports.lastRead.toISOString() } : {},
     offsets: scan.offsets
   }), scan.shrunk);
@@ -1232,18 +1186,18 @@ async function scanOnce(context, state) {
 }
 async function watchStep({ host, userDataPath, print }, state, signal) {
   const context = { host, userDataPath, signal };
-  const news = await readNews(context, (announced, run3) => keepLarger(offsetsOf(state, run3), announced, []));
+  const news = await readNews(context, (announced, run) => keepLarger(offsetsOf(state, run), announced, []));
   if (!news) {
     return state;
   }
-  const { run: run2, stored, scan, reports } = news;
+  const { run, stored, scan, reports } = news;
   const shown = [...scan.kinds.values()].filter((kind) => kind.ignoredBy == undefined);
   const { state: gate, shouldSpeak } = advanceGate(state.gate, {
     now: host.now().getTime() / MILLISECONDS_PER_SECOND,
     kinds: shown.map((kind) => kind.key),
     isUrgent: reports.crashLine != null || stored.some((item) => item.isDropped)
   });
-  const wasUntold = state.run == run2 && state.hasUntoldKinds;
+  const wasUntold = state.run == run && state.hasUntoldKinds;
   const hasUntoldKinds = !shouldSpeak && (wasUntold || shown.length > 0);
   if (shouldSpeak) {
     const line = await deliverHint(context);
@@ -1253,10 +1207,10 @@ async function watchStep({ host, userDataPath, print }, state, signal) {
   } else if (scan.kinds.size > 0 && !hasUntoldKinds) {
     await settleIgnored(context);
   }
-  return { run: run2, offsets: { ...offsetsOf(state, run2), ...scan.offsets }, gate, hasUntoldKinds };
+  return { run, offsets: { ...offsetsOf(state, run), ...scan.offsets }, gate, hasUntoldKinds };
 }
-function offsetsOf(state, run2) {
-  return state.run == run2 ? state.offsets : {};
+function offsetsOf(state, run) {
+  return state.run == run ? state.offsets : {};
 }
 
 // src/monitor.ts
