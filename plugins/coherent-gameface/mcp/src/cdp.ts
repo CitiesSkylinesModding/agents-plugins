@@ -92,20 +92,6 @@ interface TargetListEntry {
 }
 
 /**
- * Fetches with a hard timeout; global fetch has no timeout option of its own.
- */
-async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-
-  try {
-    return await fetch(url, { signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/**
  * Resolves the live page target via HTTP discovery.
  * We deliberately ignore the `webSocketDebuggerUrl` from /json/list because Gameface returns it
  * relative to the request path (e.g., ws://host:port/json/list/devtools/page/0, which is wrong),
@@ -115,9 +101,12 @@ async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Respons
 export async function discoverPageTarget(cfg: Config): Promise<PageTarget> {
   const listUrl = `http://${cfg.host}:${cfg.port}/json/list`;
   let res: Response;
+  let body: string;
 
+  // The timeout spans the body read too, so a stalled response reads as unreachable, not malformed.
   try {
-    res = await fetchWithTimeout(listUrl, cfg.connectTimeoutMs);
+    res = await fetch(listUrl, { signal: AbortSignal.timeout(cfg.connectTimeoutMs) });
+    body = await res.text();
   } catch (error) {
     throw new GameUnreachableError(cfg, error);
   }
@@ -129,7 +118,7 @@ export async function discoverPageTarget(cfg: Config): Promise<PageTarget> {
   let list: unknown;
 
   try {
-    list = await res.json();
+    list = JSON.parse(body);
   } catch (error) {
     throw new CdpError(`Malformed /json/list response from ${listUrl}: ${String(error)}`);
   }

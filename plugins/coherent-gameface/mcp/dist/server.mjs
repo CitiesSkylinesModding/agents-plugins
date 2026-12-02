@@ -22369,20 +22369,13 @@ class CdpError extends Error {
     this.name = "CdpError";
   }
 }
-async function fetchWithTimeout(url, timeoutMs) {
-  const controller = new AbortController;
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
-}
 async function discoverPageTarget(cfg) {
   const listUrl = `http://${cfg.host}:${cfg.port}/json/list`;
   let res;
+  let body;
   try {
-    res = await fetchWithTimeout(listUrl, cfg.connectTimeoutMs);
+    res = await fetch(listUrl, { signal: AbortSignal.timeout(cfg.connectTimeoutMs) });
+    body = await res.text();
   } catch (error) {
     throw new GameUnreachableError(cfg, error);
   }
@@ -22391,7 +22384,7 @@ async function discoverPageTarget(cfg) {
   }
   let list;
   try {
-    list = await res.json();
+    list = JSON.parse(body);
   } catch (error) {
     throw new CdpError(`Malformed /json/list response from ${listUrl}: ${String(error)}`);
   }
