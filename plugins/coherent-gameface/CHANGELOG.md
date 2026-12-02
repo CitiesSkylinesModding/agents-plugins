@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.2](https://github.com/CitiesSkylinesModding/agents-plugins/compare/coherent-gameface-v1.3.1...coherent-gameface-v1.3.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **coherent-gameface:** move every probed claim to Cohtml 2.2.12.3 ([fe39c1a](https://github.com/CitiesSkylinesModding/agents-plugins/commit/fe39c1a53af0a106739d9d41a2fe8ce8b2f7e835))
+
 ## [1.3.1](https://github.com/CitiesSkylinesModding/agents-plugins/compare/coherent-gameface-v1.3.0...coherent-gameface-v1.3.1) (2026-11-14)
 
 
