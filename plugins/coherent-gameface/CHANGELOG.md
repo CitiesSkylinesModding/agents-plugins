@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.3](https://github.com/CitiesSkylinesModding/agents-plugins/compare/coherent-gameface-v1.3.2...coherent-gameface-v1.3.3) (2026-12-03)
+
+
+### Miscellaneous Chores
+
+* **coherent-gameface:** Synchronize coherent-gameface versions
+
 ## [1.3.2](https://github.com/CitiesSkylinesModding/agents-plugins/compare/coherent-gameface-v1.3.1...coherent-gameface-v1.3.2) (2026-12-02)
 
 
