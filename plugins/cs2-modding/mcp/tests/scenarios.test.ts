@@ -88,7 +88,7 @@ describe('test', () => {
     expect(text).toContain(`MyMod: Sample: passed`);
     expect(text).toContain(`[PASSED] Buildings: counted 26`);
     expect(text).not.toContain(`[Metrics]`);
-    expect(game.launches).toEqual(['--noSplash --categoryFilter=1048576']);
+    expect(game.launches).toEqual(['--noSplash --categoryFilter=1048576 --scenarioMod=MyMod']);
     expect(game.closeRequests).toHaveLength(1);
   });
 
@@ -111,14 +111,15 @@ describe('test', () => {
     expect(game.closeRequests).toHaveLength(1);
   });
 
-  test(`fails a run that finished with no scenario, naming the three causes`, async () => {
+  test(`fails a run that finished with no scenario, naming the four causes`, async () => {
     runs(() => Promise.resolve());
 
     const result = await testMod(context, { mod: 'MyMod' });
 
     expect(result.isError).toBe(true);
     expect(resultText(result)).toStartWith(
-      `FAILED: no scenario ran: a Release build, no scenario written, or a category mismatch.`
+      `FAILED: no scenario ran: a Release build, no scenario written, a category mismatch, or a ` +
+        `mod name not the assembly's.`
     );
   });
 
@@ -492,7 +493,9 @@ describe('test, around the run', () => {
 
     await testMod(context, { mod: 'MyMod', category: 32, gameOptions: ['--uiDeveloperMode'] });
 
-    expect(game.launches).toEqual(['--noSplash --categoryFilter=32 --uiDeveloperMode']);
+    expect(game.launches).toEqual([
+      '--noSplash --categoryFilter=32 --scenarioMod=MyMod --uiDeveloperMode'
+    ]);
   });
 
   test(`keeps the mod for the hints`, async () => {

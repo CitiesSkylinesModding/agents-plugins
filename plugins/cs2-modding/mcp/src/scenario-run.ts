@@ -45,7 +45,9 @@ export const STALL_SECONDS = LOAD_SECONDS + HEARTBEAT_SECONDS;
  * The tool cannot tell which, as a DLL's content cannot tell a Release build:
  * the run's own outcome is the only answer.
  */
-const NO_SCENARIO = `no scenario ran: a Release build, no scenario written, or a category mismatch`;
+const NO_SCENARIO =
+  `no scenario ran: a Release build, no scenario written, a category mismatch, or a ` +
+  `mod name not the assembly's`;
 
 const SCENARIOS_FILE = 'Logs/TestScenarios.log';
 

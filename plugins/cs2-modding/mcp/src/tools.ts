@@ -50,6 +50,7 @@ const ARCHIPELAGO_GUID = 'bf8036b291428535b986c757fda3e627';
 
 /**
  * The scenario category a mod made from the template uses, `1 << 20`.
+ * Every such mod shares it: the `--scenarioMod` option tells them apart.
  */
 export const DEFAULT_CATEGORY = 1_048_576;
 
@@ -361,7 +362,12 @@ async function runScenarios(
 
   progress(`Launching the game`);
 
-  const options = await launchGame(guarded, [`--categoryFilter=${category}`, ...gameOptions]);
+  // A mod made from the template adds no scenario to a run whose `--scenarioMod` names another.
+  const options = await launchGame(guarded, [
+    `--categoryFilter=${category}`,
+    `--scenarioMod=${mod}`,
+    ...gameOptions
+  ]);
 
   const verdict = await withGameLeftRunning(host, () => watchScenarios(guarded, launchTime));
   const gameLines = keepOpen ? await describeProcesses(host) : await endScenarioRun(guarded);

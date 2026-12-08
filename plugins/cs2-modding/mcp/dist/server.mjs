@@ -23971,7 +23971,7 @@ function judgeScenario(name, entries, outcome) {
 // src/scenario-run.ts
 var HEARTBEAT_SECONDS = 60;
 var STALL_SECONDS = LOAD_SECONDS + HEARTBEAT_SECONDS;
-var NO_SCENARIO = `no scenario ran: a Release build, no scenario written, or a category mismatch`;
+var NO_SCENARIO = `no scenario ran: a Release build, no scenario written, a category mismatch, or a ` + `mod name not the assembly's`;
 var SCENARIOS_FILE = "Logs/TestScenarios.log";
 var METRICS_PREFIX = "[Metrics]";
 var limits = {
@@ -24593,7 +24593,11 @@ async function runScenarios(guarded, request, staleBuild) {
   const stopOutcome = await endRun(guarded, "test", mod);
   const launchTime = host.now();
   progress(`Launching the game`);
-  const options = await launchGame(guarded, [`--categoryFilter=${category}`, ...gameOptions]);
+  const options = await launchGame(guarded, [
+    `--categoryFilter=${category}`,
+    `--scenarioMod=${mod}`,
+    ...gameOptions
+  ]);
   const verdict = await withGameLeftRunning(host, () => watchScenarios(guarded, launchTime));
   const gameLines = keepOpen ? await describeProcesses(host) : await endScenarioRun(guarded);
   const errors = await readModErrors(guarded, { mod, launchTime });
@@ -24813,8 +24817,8 @@ async function main() {
     title: `Run a mod's in-game scenarios`,
     description: import_common_tags.oneLine`
         Stop the game if it runs, keep the ended run's logs and crash reports, launch it with the
-        scenario category as its test filter, watch until the game finishes its scenarios, and
-        return each scenario's result and lines.
+        scenario category as its test filter and the mod as its scenarioMod, watch until the game
+        finishes its scenarios, and return each scenario's result and lines.
         A scenario passes when the game reports a success, one of its tests finished, and nothing in
         it logged an error: the game alone calls a scenario whose preparation threw a success.
         Any error naming the mod in any log but TestScenarios.log fails the run, an exception Unity
@@ -24829,7 +24833,10 @@ async function main() {
       `,
     inputSchema: {
       mod: string2().min(1).describe(`Assembly name of the mod: later hints count the errors naming it too`),
-      category: number2().int().positive().optional().describe(`The scenarios' TestDescriptor category (default: 1 << 20, ${DEFAULT_CATEGORY})`),
+      category: number2().int().positive().optional().describe(import_common_tags.oneLine`
+            The scenarios' TestDescriptor category (default: 1 << 20, ${DEFAULT_CATEGORY}), a kind
+            of run within the mod: scenarioMod leaves out other mods' scenarios
+          `),
       sources: string2().min(1).optional().describe(import_common_tags.oneLine`
             Absolute path of the mod's project folder: the result warns when a source changed after
             the deployed build
