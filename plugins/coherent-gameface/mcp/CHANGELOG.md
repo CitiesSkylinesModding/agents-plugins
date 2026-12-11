@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.3](https://github.com/CitiesSkylinesModding/agents-plugins/compare/gameface-devtools-mcp-v1.3.2...gameface-devtools-mcp-v1.3.3) (2026-12-11)
+
+
+### Bug Fixes
+
+* **coherent-gameface:** time out target discovery over the body read too, so a stalled endpoint fails instead of hanging ([c9c879f](https://github.com/CitiesSkylinesModding/agents-plugins/commit/c9c879fd3ec208d4620af504253c8ff6fcd70709))
+
 ## [1.3.2](https://github.com/CitiesSkylinesModding/agents-plugins/compare/gameface-devtools-mcp-v1.3.1...gameface-devtools-mcp-v1.3.2) (2026-12-02)
 
 
