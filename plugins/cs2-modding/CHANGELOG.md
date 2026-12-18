@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.3](https://github.com/CitiesSkylinesModding/agents-plugins/compare/cs2-modding-v1.5.2...cs2-modding-v1.5.3) (2026-12-11)
+
+
+### Bug Fixes
+
+* **cs2-modding:** pass the tested mod to the game, so a run leaves out other mods' scenarios ([f9fd3b6](https://github.com/CitiesSkylinesModding/agents-plugins/commit/f9fd3b6d55a2ff5c8312f31f4b81436f5e95e02d))
+
 ## [1.5.2](https://github.com/CitiesSkylinesModding/agents-plugins/compare/cs2-modding-v1.5.1...cs2-modding-v1.5.2) (2026-11-30)
 
 
