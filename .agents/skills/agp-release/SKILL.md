@@ -3,7 +3,7 @@ name: agp-release
 description: Merge the open release PR, wait for the releases, then write their GitHub notes and a Discord message, and publish the notes on your go.
 argument-hint: '[release tag ...]'
 disable-model-invocation: true
-version: 1.0.1
+version: 1.1.0
 ---
 
 # Release
@@ -18,7 +18,7 @@ Given tags, run `git fetch --tags`, cover exactly those releases, and skip to "W
    - Stop if that run failed or `main` has unpushed commits.
    - Wait for `checks` to appear on its head commit, 10 minutes at most, and to pass.
      Stop if it never appears or fails.
-   - Squash-merge it without asking.
+   - Squash-merge it with `--delete-branch`, without asking.
 3. Whoever merged the release PR, wait for every job of its merge commit's release-please run, npm and NuGet publishing included.
    If one fails, find out why and finish the release with the user before the notes.
 4. `git fetch --tags`, then `git pull --rebase`.
@@ -60,9 +60,12 @@ A plugin's notes cover its MCP server too; a server's notes cover the server alo
 
 **Notes:** write for Cities: Skylines II modders, and other Unity or Gameface developers, who let a coding agent work on their mod or game and want to know what the agent or its tools do differently after the upgrade and what they must do about it.
 
-- Flat bullets, one sentence per change, the change that matters most first.
-  A notable change opens on a bold lead of a few words; a small fix is a plain bullet.
-- A release with one fix is a sentence or two.
+- "User experience" section: each change in how a skill or tool behaves or what it shows, the one that matters most first.
+  Each bullet opens on a bold sentence naming the skill or tool and what it now does, then says in two or three sentences what happened before and what the user sees or does now.
+- "Fixes" section: every other change, one plain sentence each.
+- Leave out a section with nothing in it.
+  A release with one fix is a sentence or two, with no section.
+- Write every skill name with its slash, in the title too: `/cs2-modding`.
 - Breaking changes come before everything else, each with what users must do.
   One that needs a migration gets a "Breaking changes" section, with the room it takes, instead of a bullet.
 - Say what users notice or must do, and skip the details behind it.
@@ -79,7 +82,7 @@ Otherwise fill it with the release's body if that is still release-please's own,
 
 ## Write the Discord message
 
-One section per covered plugin, reusing the bullets of its notes, with no blank line anywhere:
+One section per covered plugin, reusing the bullets of its notes without their section headings, each cut to one sentence, with no blank line anywhere:
 
 ```
 ## <plugin> [v<version>](<https://github.com/CitiesSkylinesModding/agents-plugins/releases/tag/<tag>>)
